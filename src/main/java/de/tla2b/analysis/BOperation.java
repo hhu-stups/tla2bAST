@@ -3,6 +3,7 @@ package de.tla2b.analysis;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -14,7 +15,7 @@ import java.util.stream.Collectors;
 import de.be4.classicalb.core.parser.node.*;
 import de.be4.classicalb.core.parser.util.ASTBuilder;
 import de.tla2b.global.BBuiltInOPs;
-import de.tla2b.global.TranslationGlobals;
+import de.tla2b.util.TlaUtils;
 import de.tla2bAst.BAstCreator;
 
 import tla2sany.semantic.*;
@@ -34,13 +35,22 @@ public class BOperation {
 	private final List<ExprOrOpArgNode> beforeAfterPredicates = new ArrayList<>();
 	private final Map<OpDeclNode, ExprOrOpArgNode> assignments = new LinkedHashMap<>();
 	private final List<OpDeclNode> anyVariables = new ArrayList<>();
+	private final List<OpApplNode> definitionCalls;
 
 	public BOperation(String name, OpApplNode n, List<OpApplNode> existQuans, SpecAnalyser specAnalyser) {
+		this(name, n, existQuans, Collections.emptyList(), specAnalyser);
+	}
+
+	/**
+	 * @param definitionCalls calls of definitions (outermost first) leading to this action;
+	 *                        their arguments are substituted for the parameters during the translation
+	 */
+	public BOperation(String name, OpApplNode n, List<OpApplNode> existQuans, List<OpApplNode> definitionCalls, SpecAnalyser specAnalyser) {
 		this.name = name;
 		this.node = n;
 		this.existQuans = existQuans;
+		this.definitionCalls = definitionCalls;
 		OpDeclNode[] variableDecls = specAnalyser.getModuleNode().getVariableDecls();
-		this.anyVariables.addAll(Arrays.asList(variableDecls));
 
 		// eval params
 		for (OpApplNode ex : existQuans) {
@@ -68,6 +78,15 @@ public class BOperation {
 
 	public AOperation getBOperation(BAstCreator bASTCreator) {
 		bASTCreator.setUnchangedVariablesNames(this.getUnchangedVariables());
+		bASTCreator.setParamSubstitutions(BAstCreator.createSubstitutionEnvironment(definitionCalls));
+		try {
+			return createBOperation(bASTCreator);
+		} finally {
+			bASTCreator.setParamSubstitutions(new HashMap<>());
+		}
+	}
+
+	private AOperation createBOperation(BAstCreator bASTCreator) {
 
 		List<PPredicate> whereList = new ArrayList<>();
 		for (OpApplNode o : this.getExistQuans()) {
@@ -96,11 +115,8 @@ public class BOperation {
 			}
 			whereList.addAll(createBeforeAfterPredicates(bASTCreator));
 			operationBody = new AAnySubstitution(anyParams, ASTBuilder.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment));
-		} else if (!whereList.isEmpty()) { // SELECT P THEN A END
+		} else if (!whereList.isEmpty() || beforeAfterPredicates.stream().anyMatch(e -> !isUnchanged(e))) { // SELECT P THEN A END
 			whereList.addAll(createBeforeAfterPredicates(bASTCreator));
-			for (ExprOrOpArgNode e : beforeAfterPredicates) {
-				whereList.add(bASTCreator.visitExprOrOpArgNodePredicate(e));
-			}
 			operationBody = new ASelectSubstitution(ASTBuilder.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment), new ArrayList<>(), null);
 		} else { // BEGIN A END
 			operationBody = createAssignSubstitution(lhsAssignment, rhsAssignment);
@@ -113,26 +129,25 @@ public class BOperation {
 		);
 	}
 
+	private static boolean isUnchanged(ExprOrOpArgNode e) {
+		return e instanceof OpApplNode && ((OpApplNode) e).getOperator().getKind() == BuiltInKind
+				&& BuiltInOPs.getOpCode(((OpApplNode) e).getOperator().getName()) == OPCODE_unchanged;
+	}
+
 	private List<PPredicate> createBeforeAfterPredicates(BAstCreator bAstCreator) {
 		List<PPredicate> predicates = new ArrayList<>();
 		for (ExprOrOpArgNode e : beforeAfterPredicates) {
-			PPredicate body = null;
-			if (e instanceof OpApplNode) {
-				OpApplNode opApplNode = (OpApplNode) e;
-				if (opApplNode.getOperator().getKind() == UserDefinedOpKind
-						&& !BBuiltInOPs.contains(opApplNode.getOperator().getName())) {
-					OpDefNode def = (OpDefNode) opApplNode.getOperator();
-					FormalParamNode[] params = def.getParams();
-					for (int j = 0; j < params.length; j++) {
-						params[j].setToolObject(TranslationGlobals.SUBSTITUTE_PARAM, opApplNode.getArgs()[j]);
-					}
-					body = bAstCreator.visitExprNodePredicate(def.getBody());
-				}
+			if (isUnchanged(e) && new HashSet<>(unchangedVariables).containsAll(TlaUtils.getUnchangedVariables(((OpApplNode) e).getArgs()[0]))) {
+				// variables are not modified by the operation (and are no parameters of the ANY substitution)
+				continue;
 			}
-			if (body == null) {
-				body = bAstCreator.visitExprOrOpArgNodePredicate(e);
+			if (e instanceof OpApplNode && ((OpApplNode) e).getOperator().getKind() == UserDefinedOpKind
+					&& !BBuiltInOPs.contains(((OpApplNode) e).getOperator().getName())) {
+				// action definitions are inlined (they are no B definitions)
+				predicates.add(bAstCreator.visitInlinedDefinitionPredicate((OpApplNode) e));
+			} else {
+				predicates.add(bAstCreator.visitExprOrOpArgNodePredicate(e));
 			}
-			predicates.add(body);
 		}
 		return predicates;
 	}
@@ -171,6 +186,9 @@ public class BOperation {
 		// anyVariables.add((OpDeclNode) symbol);
 		// }
 		anyVariables.removeAll(assignments.keySet());
+		// unchanged variables still referenced primed in remaining before-after predicates must stay ANY parameters
+		Set<SymbolNode> stillPrimed = new PrimedVariablesFinder(beforeAfterPredicates).getAllVariables();
+		unchangedVariables.removeIf(stillPrimed::contains);
 		anyVariables.removeAll(unchangedVariables);
 	}
 
@@ -216,39 +234,12 @@ public class BOperation {
 				case OPCODE_cl: // $ConjList
 					Arrays.stream(n.getArgs()).forEach(this::findUnchangedVariablesInSemanticNode);
 					return;
-				case OPCODE_unchanged: {
-					// n.setToolObject(USED, false); FIXME: this tool object is never used?
-					OpApplNode k = (OpApplNode) n.getArgs()[0];
-					if (k.getOperator().getKind() == VariableDeclKind) {
-						unchangedVariables.add((OpDeclNode) k.getOperator());
-					} else {
-						// Tuple
-						for (int i = 0; i < k.getArgs().length; i++) {
-							OpApplNode var = (OpApplNode) k.getArgs()[i];
-							//findUnchangedVariablesInOpApplNode(var);
-							// System.out.println("var.getOperator() = " + var.getOperator().getName() + " at " + var.getOperator() + " of class " + var.getOperator().getClass().getSimpleName());
-							if (var.getOperator() instanceof OpDefNode) {
-								// we have a definition
-								OpDefNode def = (OpDefNode) var.getOperator();
-								if (def.getParams().length > 0) {
-									// TODO: we do not support definitions with arguments yet
-									throw new RuntimeException("Declaration with parameters not supported for UNCHANGED: " + var.getOperator().getName() + " " + var.getLocation());
-								}
-								ExprNode body = def.getBody();
-								// System.out.println("Body = " + body + " of class " + body.getClass().getSimpleName());
-								if (body instanceof OpApplNode) {
-									OpApplNode obody = (OpApplNode) body;
-									// System.out.println("Operator = " + obody.getOperator()); // In module --TLA+ BUILTINS--
-									findUnchangedVariablesInOpApplNode(obody);
-								}
-							} else if (!(var.getOperator() instanceof OpDeclNode)) {
-								throw new RuntimeException("Cannot convert to list of UNCHANGED variables: " + var.getOperator().getName() + " " + var.getLocation());
-							} else {
-								unchangedVariables.add((OpDeclNode) var.getOperator());
-							}
+				case OPCODE_unchanged:
+					for (OpDeclNode var : TlaUtils.getUnchangedVariables(n.getArgs()[0])) {
+						if (!unchangedVariables.contains(var)) {
+							unchangedVariables.add(var);
 						}
 					}
-				}
 			}
 		}
 	}

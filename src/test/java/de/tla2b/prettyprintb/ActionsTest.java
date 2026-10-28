@@ -23,7 +23,7 @@ public class ActionsTest {
 			+ "INITIALISATION  x, y:(x = 1 & y = 1) \n"
 			+ "OPERATIONS \n"
 			+ " Next = ANY x_n WHERE x_n : INTEGER "
-			+ " & x_n : 1..5 & TRUE = TRUE THEN x := x_n END \n"
+			+ " & x_n : 1..5 THEN x := x_n END \n"
 			+ "END";
 		compare(expected, module);
 	}
@@ -95,10 +95,9 @@ public class ActionsTest {
 				+ "VARIABLES x, y\n"
 				+ "INVARIANT x : INTEGER & y : INTEGER \n"
 				+ "INITIALISATION  x, y:(x = 1 & y = 1) \n"
-				+ "OPERATIONS Next = SELECT x < 2 & TRUE = TRUE & TRUE = TRUE THEN x:= 1 END \n"
+				+ "OPERATIONS Next = SELECT x < 2 THEN x:= 1 END \n"
 				+ "END";
 		compare(expected, module);
-		// TODO: get rid of TRUE = TRUE
 	}
 
 	@Test

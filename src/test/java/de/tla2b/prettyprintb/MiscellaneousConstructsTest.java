@@ -52,6 +52,30 @@ public class MiscellaneousConstructsTest {
 	}
 
 	@Test
+	public void testNestedLetCallSubstitutesArgumentsInCallerContext() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "ASSUME LET g(x) == x + x IN g(g(1)) = 4 \n"
+				+ "=================================";
+		final String expected = "MACHINE Testing\n"
+				+ "PROPERTIES (1 + 1) + (1 + 1) = 4 \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testLetParameterInPredicatePosition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "ASSUME LET g(p) == p /\\ TRUE IN g(1 > 0) \n"
+				+ "=================================";
+		final String expected = "MACHINE Testing\n"
+				+ "PROPERTIES bool(1 > 0) = TRUE & TRUE = TRUE \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
 	public void testSimpleCase() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"
 			+ "EXTENDS Naturals \n"

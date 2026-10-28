@@ -77,6 +77,24 @@ public class BAstCreator {
 	private final NodeFileNumbers nodeFileNumbers = new NodeFileNumbers();
 	private final List<String> filesOrderedById = new ArrayList<>();
 	private List<String> toplevelUnchangedVariableNames = new ArrayList<>();
+	// definitions of the module; used to decide if a definition call can be translated to a B definition call
+	private final Set<OpDefNode> moduleOpDefs;
+	// substitution of the parameters of inlined definitions (e.g. LET definitions)
+	private Map<FormalParamNode, ParamSubstitution> paramSubstitutions = new HashMap<>();
+
+	/**
+	 * The argument of an inlined definition call together with the substitution environment of the caller.
+	 * The argument must be translated in the context of the caller, e.g. for {@code g(g(1))}.
+	 */
+	public static final class ParamSubstitution {
+		private final ExprOrOpArgNode argument;
+		private final Map<FormalParamNode, ParamSubstitution> environment;
+
+		private ParamSubstitution(ExprOrOpArgNode argument, Map<FormalParamNode, ParamSubstitution> environment) {
+			this.argument = argument;
+			this.environment = environment;
+		}
+	}
 
 	/**
 	 * Creates a B AST node for a TLA expression
@@ -88,6 +106,7 @@ public class BAstCreator {
 		this.bMacroHandler = new BMacroHandler();
 		this.predicateVsExpression = new PredicateVsExpression(moduleNode);
 		this.recursiveFunctionHandler = new RecursiveFunctionHandler(specAnalyser);
+		this.moduleOpDefs = new HashSet<>(Arrays.asList(moduleNode.getOpDefs()));
 
 		ExprNode expr = moduleNode.getOpDefs()[moduleNode.getOpDefs().length - 1].getBody();
 		if (expressionIsAPredicate(expr)) {
@@ -124,6 +143,7 @@ public class BAstCreator {
 		this.predicateVsExpression = new PredicateVsExpression(moduleNode);
 		this.bMacroHandler = new BMacroHandler(specAnalyser, conEval);
 		this.recursiveFunctionHandler = new RecursiveFunctionHandler(specAnalyser);
+		this.moduleOpDefs = new HashSet<>(Arrays.asList(moduleNode.getOpDefs()));
 
 		if (conEval != null) {
 			this.bConstants = conEval.getbConstantList();
@@ -568,7 +588,7 @@ public class BAstCreator {
 			case ConstantDeclKind:
 			case FormalParamKind:
 				return createPositionedNode(new AEqualPredicate(
-							createIdentifierFromNode(opApplNode.getOperator()),
+							visitOpApplNodeExpression(opApplNode),
 							new ABooleanTrueExpression()),
 						opApplNode);
 			case BuiltInKind:
@@ -587,9 +607,16 @@ public class BAstCreator {
 				return createIdentifierFromNode(n.getOperator());
 			case FormalParamKind: {
 				FormalParamNode param = (FormalParamNode) n.getOperator();
-				ExprOrOpArgNode e = (ExprOrOpArgNode) param.getToolObject(TranslationGlobals.SUBSTITUTE_PARAM);
-				if (e != null) {
-					return visitExprOrOpArgNodeExpression(e);
+				ParamSubstitution substitution = paramSubstitutions.get(param);
+				if (substitution != null) {
+					// translate the argument in the context of the caller
+					Map<FormalParamNode, ParamSubstitution> current = paramSubstitutions;
+					paramSubstitutions = substitution.environment;
+					try {
+						return visitExprOrOpArgNodeExpression(substitution.argument);
+					} finally {
+						paramSubstitutions = current;
+					}
 				}
 
 				if (recursiveFunctionHandler.isRecursiveFunction(param)) {
@@ -642,9 +669,12 @@ public class BAstCreator {
 			return visitBBuiltInsPredicate(n);
 		}
 		if (specAnalyser.getRecursiveFunctions().contains(def)) {
-			return new AEqualPredicate(createIdentifierFromNode(def), new ABooleanTrueExpression());
+			return new AEqualPredicate(visitUserdefinedOpExpression(n), new ABooleanTrueExpression());
 		}
-		if (Arrays.asList(moduleNode.getOpDefs()).contains(def)) {
+		if (moduleOpDefs.contains(def)) {
+			if (isConstantOverride(def)) {
+				return new AEqualPredicate(visitUserdefinedOpExpression(n), new ABooleanTrueExpression());
+			}
 			if (predicateVsExpression.getDefinitionType(def) == PredicateVsExpression.DefinitionType.EXPRESSION) {
 				return new AEqualPredicate(
 						new ADefinitionExpression(new TIdentifierLiteral(getName(def)), visitArgs(n)),
@@ -654,13 +684,67 @@ public class BAstCreator {
 				return new ADefinitionPredicate(new TDefLiteralPredicate(getName(def)), visitArgs(n));
 			}
 		} else {
-			FormalParamNode[] params = def.getParams();
-			for (int i = 0; i < params.length; i++) {
-				FormalParamNode param = params[i];
-				param.setToolObject(TranslationGlobals.SUBSTITUTE_PARAM, n.getArgs()[i]);
-			}
-			return visitExprNodePredicate(def.getBody());
+			return visitInlinedDefinitionPredicate(n);
 		}
+	}
+
+	private boolean isConstantOverride(OpDefNode def) {
+		return conEval != null && conEval.getConstantOverrides().containsValue(def);
+	}
+
+	/**
+	 * Translates the body of the called definition (e.g. a LET definition) with its parameters substituted by the arguments.
+	 */
+	public PPredicate visitInlinedDefinitionPredicate(OpApplNode n) {
+		Map<FormalParamNode, ParamSubstitution> callerEnvironment = enterInlinedDefinition(n);
+		try {
+			return visitExprNodePredicate(((OpDefNode) n.getOperator()).getBody());
+		} finally {
+			paramSubstitutions = callerEnvironment;
+		}
+	}
+
+	private PExpression visitInlinedDefinitionExpression(OpApplNode n) {
+		Map<FormalParamNode, ParamSubstitution> callerEnvironment = enterInlinedDefinition(n);
+		try {
+			return visitExprNodeExpression(((OpDefNode) n.getOperator()).getBody());
+		} finally {
+			paramSubstitutions = callerEnvironment;
+		}
+	}
+
+	private Map<FormalParamNode, ParamSubstitution> enterInlinedDefinition(OpApplNode n) {
+		Map<FormalParamNode, ParamSubstitution> callerEnvironment = paramSubstitutions;
+		FormalParamNode[] params = ((OpDefNode) n.getOperator()).getParams();
+		if (params.length > 0) {
+			Map<FormalParamNode, ParamSubstitution> environment = new HashMap<>(callerEnvironment);
+			for (int i = 0; i < params.length; i++) {
+				environment.put(params[i], new ParamSubstitution(n.getArgs()[i], callerEnvironment));
+			}
+			paramSubstitutions = environment;
+		}
+		return callerEnvironment;
+	}
+
+	/**
+	 * Creates a substitution environment for the parameters of the given (nested) definition calls, e.g. for actions
+	 * with parameters like {@code Next == A(1) \/ A(2)}. The calls must be ordered from outermost to innermost.
+	 */
+	public static Map<FormalParamNode, ParamSubstitution> createSubstitutionEnvironment(List<OpApplNode> calls) {
+		Map<FormalParamNode, ParamSubstitution> environment = new HashMap<>();
+		for (OpApplNode call : calls) {
+			Map<FormalParamNode, ParamSubstitution> caller = environment;
+			environment = new HashMap<>(caller);
+			FormalParamNode[] params = ((OpDefNode) call.getOperator()).getParams();
+			for (int i = 0; i < params.length; i++) {
+				environment.put(params[i], new ParamSubstitution(call.getArgs()[i], caller));
+			}
+		}
+		return environment;
+	}
+
+	public void setParamSubstitutions(Map<FormalParamNode, ParamSubstitution> paramSubstitutions) {
+		this.paramSubstitutions = paramSubstitutions;
 	}
 
 	private String getName(SymbolNode def) {
@@ -686,10 +770,10 @@ public class BAstCreator {
 			}
 		}
 
-		if (Arrays.asList(moduleNode.getOpDefs()).contains(def)) {
+		if (moduleOpDefs.contains(def)) {
 			List<PExpression> params = visitArgs(n);
 
-			if (conEval != null && conEval.getConstantOverrides().containsValue(def)) {
+			if (isConstantOverride(def)) {
 				// used constants name instead of the definition overriding the constant
 				String name = conEval.getConstantOverrides().entrySet().stream()
 						.filter(entry -> entry.getValue().equals(def))
@@ -710,12 +794,7 @@ public class BAstCreator {
 				}
 			}
 		} else {
-			FormalParamNode[] params = def.getParams();
-			for (int i = 0; i < params.length; i++) {
-				FormalParamNode param = params[i];
-				param.setToolObject(TranslationGlobals.SUBSTITUTE_PARAM, n.getArgs()[i]);
-			}
-			return visitExprNodeExpression(def.getBody());
+			return visitInlinedDefinitionExpression(n);
 		}
 	}
 
