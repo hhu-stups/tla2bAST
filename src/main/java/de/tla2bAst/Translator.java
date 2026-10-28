@@ -3,8 +3,8 @@ package de.tla2bAst;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -43,6 +43,7 @@ import tla2sany.semantic.ModuleNode;
 
 import tlc2.tool.impl.ModelConfig;
 
+import util.SimpleFilenameToStream;
 import util.ToolIO;
 
 public class Translator {
@@ -134,23 +135,26 @@ public class Translator {
 		dir.mkdirs();
 		dir.deleteOnExit();
 
-		moduleFile = new File("temp/" + moduleName + ".tla");
-		try (BufferedWriter out = Files.newBufferedWriter(moduleFile.toPath(), StandardCharsets.UTF_8)) {
-			out.write(moduleString);
-		} catch (IOException e) {
-			System.err.println("Error while writing file '" + moduleFile.getAbsolutePath() + "':\n" + e.getMessage());
-		}
+		moduleFile = new File(dir, moduleName + ".tla");
+		writeTempFile(moduleFile, moduleString);
+		this.parentPath = dir.getPath();
 	}
 
 	private void createCfgFile(String configString, String moduleName) {
 		modelConfig = null;
+		configFile = null;
 		if (configString != null) {
 			configFile = new File("temp/" + moduleName + ".cfg");
-			try (BufferedWriter out = Files.newBufferedWriter(configFile.toPath(), StandardCharsets.UTF_8)) {
-				out.write(configString);
-			} catch (IOException e) {
-				System.err.println("Error while writing file '" + configFile.getAbsolutePath() + "':\n" + e.getMessage());
-			}
+			writeTempFile(configFile, configString);
+		}
+	}
+
+	private static void writeTempFile(File file, String content) {
+		file.deleteOnExit();
+		try (BufferedWriter out = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+			out.write(content);
+		} catch (IOException e) {
+			throw new UncheckedIOException("Error while writing file '" + file.getAbsolutePath() + "'", e);
 		}
 	}
 
@@ -158,7 +162,8 @@ public class Translator {
 		moduleNode = parseModule();
 
 		if (configFile != null) {
-			modelConfig = new ModelConfig(configFile.getName(), null);
+			// the config file is searched in the user directory (directory of the module) and its own directory
+			modelConfig = new ModelConfig(configFile.getName(), new SimpleFilenameToStream(configFile.getAbsoluteFile().getParent()));
 			modelConfig.parse();
 		}
 	}
@@ -242,7 +247,7 @@ public class Translator {
 	public void createMachineFile() {
 		File machineFile = new File(FileUtils.removeExtension(moduleFile.getAbsolutePath()) + "_tla.txt");
 		if (machineFile.exists()) {
-			try (BufferedReader in = new BufferedReader(new FileReader(machineFile))) {
+			try (BufferedReader in = Files.newBufferedReader(machineFile.toPath(), StandardCharsets.UTF_8)) {
 				String firstLine = in.readLine();
 				boolean generatedByTLA2B = firstLine != null && (firstLine.startsWith(GENERATED_BY_TLA2B_HEADER_OLD) || firstLine.startsWith(GENERATED_BY_TLA2B_HEADER));
 				if (!generatedByTLA2B) {
