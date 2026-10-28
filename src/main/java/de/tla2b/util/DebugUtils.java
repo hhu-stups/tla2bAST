@@ -18,6 +18,12 @@ public class DebugUtils {
 		}
 	}
 
+	public static void printStackTrace(Throwable t) {
+		if (debugOn) {
+			t.printStackTrace();
+		}
+	}
+
 	public static void printMsg(String Msg) {
 		// TODO: turn off using silent flag
 		System.out.println(Msg);

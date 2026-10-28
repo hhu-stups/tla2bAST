@@ -68,20 +68,35 @@ public class Translator {
 	private TypeChecker typechecker;
 
 	public Translator(String moduleFileName) throws TLA2BFrontEndException {
-		this.moduleFile = new File(moduleFileName);
-		if (!moduleFile.exists()) {
-			throw new RuntimeException("Can not find module file: '" + moduleFileName + "'");
+		this(new File(moduleFileName), null);
+	}
+
+	/**
+	 * @param module the TLA+ module
+	 * @param config the TLC configuration file; if {@code null}, the file
+	 *                   {@code <module>.cfg} next to the module is used if it exists
+	 */
+	public Translator(File module, File config) throws TLA2BFrontEndException {
+		if (!module.exists()) {
+			throw new RuntimeException("Can not find module file: '" + module.getPath() + "'");
 		}
 		try {
-			this.moduleFile = moduleFile.getCanonicalFile();
+			this.moduleFile = module.getCanonicalFile();
 		} catch (IOException e) {
-			throw new RuntimeException("Can not access module file: '" + moduleFileName + "'");
+			throw new RuntimeException("Can not access module file: '" + module.getPath() + "'");
 		}
 		this.parentPath = moduleFile.getParent() == null ? "." : moduleFile.getParent();
 
-		this.configFile = new File(FileUtils.removeExtension(moduleFile.getAbsolutePath()) + ".cfg");
-		if (!configFile.exists()) {
-			this.configFile = null;
+		if (config != null) {
+			this.configFile = config.getAbsoluteFile();
+			if (!configFile.exists()) {
+				throw new RuntimeException("Can not find config file: '" + config.getPath() + "'");
+			}
+		} else {
+			this.configFile = new File(FileUtils.removeExtension(moduleFile.getAbsolutePath()) + ".cfg");
+			if (!configFile.exists()) {
+				this.configFile = null;
+			}
 		}
 
 		parse();

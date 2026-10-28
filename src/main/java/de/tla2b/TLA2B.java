@@ -1,5 +1,6 @@
 package de.tla2b;
 
+import java.io.File;
 import java.io.IOException;
 
 import de.tla2b.exceptions.NotImplementedException;
@@ -19,8 +20,10 @@ import org.apache.commons.cli.help.HelpFormatter;
 public class TLA2B {
 	public static final String VERSION = "version";
 	public static final String VERBOSE = "verbose";
+	public static final String CONFIG = "config";
 
 	private String mainFile;
+	private String configFile;
 
 	private static void printHelp(Options options) throws IOException {
 		HelpFormatter.builder()
@@ -38,6 +41,12 @@ public class TLA2B {
 			DebugUtils.setDebugMode(line.hasOption(VERBOSE));
 			if (line.hasOption(VERSION)) {
 				System.out.println("TLA2B version: " + TranslationGlobals.VERSION_NUMBER);
+				if (remainingArgs.length == 0) {
+					System.exit(0);
+				}
+			}
+			if (line.hasOption(CONFIG)) {
+				configFile = line.getOptionValue(CONFIG);
 			}
 			if (remainingArgs.length != 1) {
 				System.out.println("Error: expected a module file.");
@@ -59,24 +68,27 @@ public class TLA2B {
 		TLA2B tla2b = new TLA2B();
 		tla2b.handleParameter(args);
 
-		Translator translator = null;
+		Translator translator;
 		try {
-			translator = new Translator(tla2b.mainFile);
-		} catch (TLA2BFrontEndException e) {
-			System.exit(-1);
-		}
-		try {
+			translator = new Translator(new File(tla2b.mainFile), tla2b.configFile == null ? null : new File(tla2b.configFile));
 			translator.translate();
+		} catch (TLA2BFrontEndException e) {
+			System.err.print("**** Parse Error ****\n");
+			System.err.println(e.getMessage());
+			System.exit(-1);
+			return;
 		} catch (NotImplementedException e) {
 			System.err.print("**** Translation Error ****\n");
 			System.err.print("Not implemented:\n");
 			System.err.println(e.getMessage());
 			System.exit(-1);
-		} catch (TLA2BException e) {
+			return;
+		} catch (TLA2BException | RuntimeException e) {
 			System.err.print("**** Translation Error ****\n");
 			System.err.println(e.getMessage());
-			//e.printStackTrace();
+			DebugUtils.printStackTrace(e);
 			System.exit(-1);
+			return;
 		}
 		translator.createMachineFile();
 		translator.createProbFile();
@@ -87,7 +99,7 @@ public class TLA2B {
 		options.addOption(VERSION, false, "prints the current version of TLA2B");
 		options.addOption(VERBOSE, false, "makes output more verbose");
 
-		Option config = Option.builder("config")
+		Option config = Option.builder(CONFIG)
 			.argName("file")
 			.hasArg()
 			.desc("config file")
