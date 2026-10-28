@@ -36,8 +36,13 @@ public class PredicateVsExpression {
 			case OpApplKind:
 				return visitOpApplNode((OpApplNode) s);
 
-			case LetInKind:
-				return visitSemanticNode(((LetInNode) s).getBody());
+			case LetInKind: {
+				LetInNode letInNode = (LetInNode) s;
+				for (OpDefNode let : letInNode.getLets()) {
+					definitionsTypeMap.put(let, visitSemanticNode(let.getBody()));
+				}
+				return visitSemanticNode(letInNode.getBody());
+			}
 		}
 		return DefinitionType.EXPRESSION;
 	}
@@ -60,6 +65,7 @@ public class PredicateVsExpression {
 				case OPCODE_be: // \E x \in S : P
 				case OPCODE_bf: // \A x \in S : P
 				case OPCODE_in: // \in
+				case OPCODE_notin: // \notin
 				case OPCODE_subseteq: // \subseteq {1,2} <: {1,2,3}
 				case OPCODE_unchanged:
 					return DefinitionType.PREDICATE;
@@ -87,6 +93,7 @@ public class PredicateVsExpression {
 				case B_OPCODE_leq: // <=
 				case B_OPCODE_geq: // >=
 				case B_OPCODE_finite:
+				case B_OPCODE_assert:
 					return DefinitionType.PREDICATE;
 				default:
 					return DefinitionType.EXPRESSION;
