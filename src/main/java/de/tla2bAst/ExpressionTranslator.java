@@ -1,8 +1,13 @@
 package de.tla2bAst;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UnsupportedEncodingException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -78,6 +83,7 @@ public class ExpressionTranslator {
 		File tempFile;
 		try {
 			tempFile = File.createTempFile("Expression", ".tla");
+			tempFile.deleteOnExit(); // also if the parsing fails
 		} catch (IOException e) {
 			throw new ExpressionTranslationException("Can not create temporary file in directory '" + dir + "'");
 		}
@@ -85,7 +91,7 @@ public class ExpressionTranslator {
 		String moduleName = tempFile.getName().substring(0,tempFile.getName().indexOf("."));
 		String module = "----MODULE " + moduleName + " ----\n" + "Expression == " + tlaExpression + "\n====";
 
-		try (FileWriter fw = new FileWriter(tempFile)) {
+		try (Writer fw = Files.newBufferedWriter(tempFile.toPath(), StandardCharsets.UTF_8)) {
 			fw.write(module);
 		} catch (IOException e) {
 			throw new ExpressionTranslationException("Can not write module to temporary file " + tempFile.getAbsolutePath());
@@ -127,9 +133,8 @@ public class ExpressionTranslator {
 		sb.append("\n====================");
 
 		this.expr = sb.toString();
-		try (FileWriter fw = new FileWriter(tempFile)) {
+		try (Writer fw = Files.newBufferedWriter(tempFile.toPath(), StandardCharsets.UTF_8)) {
 			fw.write(expr);
-			tempFile.deleteOnExit();
 		} catch (IOException e) {
 			throw new ExpressionTranslationException(e.getMessage());
 		}
@@ -191,50 +196,93 @@ public class ExpressionTranslator {
 
 	private ModuleNode parseModule(String moduleName, String module) throws TLA2BFrontEndException {
 		SpecObj spec = new SpecObj(moduleName, null);
+		// SANY writes its error messages to the given stream (ToolIO only stores them in TOOL mode)
+		ByteArrayOutputStream sanyOutput = new ByteArrayOutputStream();
+		PrintStream oldOut = ToolIO.out;
 		try {
-			SANY.frontEndMain(spec, moduleName, ToolIO.out);
+			PrintStream out = createPrintStream(sanyOutput);
+			ToolIO.out = out; // the parser writes parse errors directly to ToolIO.out
+			SANY.frontEndMain(spec, moduleName, out);
 		} catch (FrontEndException e) {
 			// Error in Frontend, should never happen
-			throw new TLA2BFrontEndException("Frontend error! This should never happen.", spec);
+			throw new TLA2BFrontEndException(createErrorMessage(module, sanyOutput, "Frontend error! This should never happen.", e.getMessage()), spec);
+		} finally {
+			ToolIO.out = oldOut;
 		}
 
 		if (spec.parseErrors.isFailure()) {
-			String message = module + "\n\n" + spec.parseErrors + allMessagesToString(ToolIO.getAllMessages());
-			throw new TLA2BFrontEndException(message, spec);
+			throw new TLA2BFrontEndException(createErrorMessage(module, sanyOutput, spec.parseErrors), spec);
 		}
 
 		if (spec.semanticErrors.isFailure()) {
-			String message = module + "\n\n" + spec.semanticErrors + allMessagesToString(ToolIO.getAllMessages());
-			throw new TLA2BFrontEndException(message, spec);
+			throw new TLA2BFrontEndException(createErrorMessage(module, sanyOutput, spec.semanticErrors), spec);
 		}
 
 		// RootModule
 		ModuleNode n = spec.getExternalModuleTable().rootModule;
 		if (spec.getInitErrors().isFailure()) {
-			System.err.println(spec.getInitErrors());
-			throw new TLA2BFrontEndException(allMessagesToString(ToolIO.getAllMessages()), spec);
+			throw new TLA2BFrontEndException(createErrorMessage(module, sanyOutput, spec.getInitErrors()), spec);
 		}
 
 		if (n == null) { // Parse Error
-			// System.out.println("Rootmodule null");
-			throw new TLA2BFrontEndException(allMessagesToString(ToolIO.getAllMessages()), spec);
+			throw new TLA2BFrontEndException(createErrorMessage(module, sanyOutput), spec);
 		}
 		return n;
 	}
 
 	private SpecObj parseModuleWithoutSemanticAnalyse(String moduleFileName, String module) {
 		SpecObj spec = new SpecObj(moduleFileName, null);
+		ByteArrayOutputStream sanyOutput = new ByteArrayOutputStream();
+		PrintStream oldOut = ToolIO.out;
 		try {
-			SANY.frontEndInitialize(spec, ToolIO.err);
-			SANY.frontEndParse(spec, ToolIO.err);
+			PrintStream out = createPrintStream(sanyOutput);
+			ToolIO.out = out; // the parser writes parse errors directly to ToolIO.out
+			SANY.frontEndInitialize(spec, out);
+			SANY.frontEndParse(spec, out);
 		} catch (InitException | ParseException e) {
-			throw new ExpressionTranslationException(e.getLocalizedMessage());
+			// the message of the exception is usually null, the actual errors have been written to the stream
+			throw new ExpressionTranslationException(createErrorMessage(module, sanyOutput, spec.parseErrors, e.getMessage()));
+		} finally {
+			ToolIO.out = oldOut;
 		}
 
 		if (spec.parseErrors.isFailure()) {
-			throw new ExpressionTranslationException(module + "\n\n" + allMessagesToString(ToolIO.getAllMessages()));
+			throw new ExpressionTranslationException(createErrorMessage(module, sanyOutput, spec.parseErrors));
 		}
 		return spec;
+	}
+
+	private static PrintStream createPrintStream(ByteArrayOutputStream out) {
+		try {
+			return new PrintStream(out, true, StandardCharsets.UTF_8.name());
+		} catch (UnsupportedEncodingException e) {
+			throw new IllegalStateException(e); // UTF-8 is always supported
+		}
+	}
+
+	private static String createErrorMessage(String module, ByteArrayOutputStream sanyOutput, Object... errors) {
+		String output;
+		try {
+			output = sanyOutput.toString(StandardCharsets.UTF_8.name()).trim();
+		} catch (UnsupportedEncodingException e) {
+			throw new IllegalStateException(e);
+		}
+		StringBuilder sb = new StringBuilder(module).append("\n\n");
+		if (!output.isEmpty()) {
+			sb.append(output).append("\n");
+		}
+		for (Object error : errors) {
+			// do not repeat errors that SANY has already written to the output
+			String e = error == null ? "" : error.toString().trim();
+			if (!e.isEmpty() && !output.contains(e)) {
+				sb.append(e).append("\n");
+			}
+		}
+		String[] toolMessages = ToolIO.getAllMessages(); // only filled in ToolIO.TOOL mode
+		if (toolMessages.length > 0) {
+			sb.append(allMessagesToString(toolMessages));
+		}
+		return sb.toString();
 	}
 
 	private void evalVariables(SpecObj spec, String moduleName) {
@@ -256,6 +304,7 @@ public class ExpressionTranslator {
 
 	static {
 		KEYWORDS.add("BOOLEAN");
+		KEYWORDS.add("STRING");
 		KEYWORDS.add("TRUE");
 		KEYWORDS.add("FALSE");
 		KEYWORDS.add("Nat");
@@ -344,6 +393,16 @@ public class ExpressionTranslator {
 					}
 				}
 				searchVarInSyntaxTree(treeNode.heirs()[children.length - 1]);
+				break;
+			}
+			case SyntaxTreeConstants.N_Lambda: { // LAMBDA x, y : e
+				TreeNode[] children = treeNode.heirs();
+				for (int i = 1; i < children.length - 2; i = i + 2) {
+					String param = children[i].getImage();
+					if (!noVariables.contains(param)) {
+						noVariables.add(param);
+					}
+				}
 				break;
 			}
 			case SyntaxTreeConstants.N_SubsetOf: { // { x \in S : e }

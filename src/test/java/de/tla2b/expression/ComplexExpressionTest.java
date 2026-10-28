@@ -1,5 +1,6 @@
 package de.tla2b.expression;
 
+import de.tla2b.exceptions.ExpressionTranslationException;
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compareExpr;
@@ -65,6 +66,18 @@ public class ComplexExpressionTest {
 		compareExpr("(%x.(x : 1 .. 10| x * x) <+ {3 |-> 6})(3)", "LET"
 			+ " f[x \\in 1..10] == x*x\n" + " h == [f EXCEPT ![3] = 6]\n"
 			+ "IN h[3]");
+	}
+
+	@Test
+	public void testString() throws Exception {
+		compareExpr("\"a\" : STRING",
+				"\"a\" \\in STRING");
+	}
+
+	@Test(expected = ExpressionTranslationException.class)
+	public void testLambda() throws Exception {
+		compareExpr("\"a\" : STRING",
+				"SelectSeq(<<1, 2>>, LAMBDA x : x % 2 = 0)");
 	}
 
 	@Test
