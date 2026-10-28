@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 
 import de.be4.classicalb.core.parser.node.Start;
 import de.tla2b.analysis.SpecAnalyser;
-import de.tla2b.analysis.SymbolRenamer;
 import de.tla2b.analysis.TypeChecker;
 import de.tla2b.exceptions.ExpressionTranslationException;
 import de.tla2b.exceptions.TLA2BException;
@@ -176,7 +175,6 @@ public class ExpressionTranslator {
 			String message = "****TypeError****\n" + e.getLocalizedMessage() + "\n" + expr + "\n";
 			throw new ExpressionTranslationException(message);
 		}
-		SymbolRenamer.run(moduleNode, specAnalyser);
 		return new BAstCreator(moduleNode, specAnalyser).getStartNode();
 	}
 

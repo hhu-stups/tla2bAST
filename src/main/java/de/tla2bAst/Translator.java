@@ -25,7 +25,6 @@ import de.hhu.stups.sablecc.patch.PositionedNode;
 import de.prob.prolog.output.PrologTermOutput;
 import de.tla2b.analysis.InstanceTransformation;
 import de.tla2b.analysis.SpecAnalyser;
-import de.tla2b.analysis.SymbolRenamer;
 import de.tla2b.analysis.SymbolSorter;
 import de.tla2b.analysis.TypeChecker;
 import de.tla2b.config.ConfigfileEvaluator;
@@ -203,7 +202,6 @@ public class Translator {
 		specAnalyser.start();
 		typechecker = new TypeChecker(moduleNode, conEval, specAnalyser);
 		typechecker.start();
-		SymbolRenamer.run(moduleNode, specAnalyser);
 		bAstCreator = new BAstCreator(moduleNode, conEval, specAnalyser);
 
 		this.moduleFiles = bAstCreator.getFilesOrderedById().stream()
