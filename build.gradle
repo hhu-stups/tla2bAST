@@ -6,7 +6,7 @@ plugins {
 	id 'jacoco'
 	id 'signing'
 
-	id "com.gradleup.shadow" version "8.3.9"
+	id "com.gradleup.shadow" version "9.6.1"
 	id "io.github.gradle-nexus.publish-plugin" version "2.0.0"
 }
 
