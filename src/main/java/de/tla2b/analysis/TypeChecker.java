@@ -55,7 +55,7 @@ import static tlc2.tool.ToolGlobals.*;
 public class TypeChecker {
 
 	private static final int TEMP_TYPE_ID = 6;
-	private int paramId = TYPE_ID;
+	private boolean useTemporaryTypes = false; // while checking the body of a called definition
 
 	private List<ExprNode> inits;
 	private ExprNode nextExpr;
@@ -320,12 +320,12 @@ public class TypeChecker {
 
 				TLAType opType = typeTable.getType(def);
 				if (opType == null) {
-					int prevParamId = paramId;
-					paramId = TYPE_ID;
+					boolean oldUseTemporaryTypes = useTemporaryTypes;
+					useTemporaryTypes = false;
 					try {
 						visitOpDefNode(def);
 					} finally {
-						paramId = prevParamId;
+						useTemporaryTypes = oldUseTemporaryTypes;
 					}
 					opType = typeTable.getType(def);
 				}
@@ -349,24 +349,24 @@ public class TypeChecker {
 
 					// unify both types,
 					// set types of the arguments of the definition call to the parameters for reevaluation the def body
-					int prevParamId = paramId;
-					paramId = TEMP_TYPE_ID;
+					boolean oldUseTemporaryTypes = useTemporaryTypes;
+					useTemporaryTypes = true;
 					try {
 						setLocalType(param, pType);
 					} finally {
-						paramId = prevParamId;
+						useTemporaryTypes = oldUseTemporaryTypes;
 					}
 				}
 
 				TLAType found;
 				if (generic) {
 					// evaluate the body of the definition again
-					int prevParamId = paramId;
-					paramId = TEMP_TYPE_ID;
+					boolean oldUseTemporaryTypes = useTemporaryTypes;
+					useTemporaryTypes = true;
 					try {
 						found = visitExprNode(def.getBody(), expected);
 					} finally {
-						paramId = prevParamId;
+						useTemporaryTypes = oldUseTemporaryTypes;
 					}
 				} else {
 					found = expected;
@@ -1062,11 +1062,7 @@ public class TypeChecker {
 		if (type instanceof IDefaultableType) {
 			this.possibleUnfinishedTypes.add(new WeakReference<>((IDefaultableType) type));
 		}
-		if (paramId != TYPE_ID && hasGlobalTyping(node)) {
-			setType(node, type, TYPE_ID);
-		} else {
-			setType(node, type, paramId);
-		}
+		setType(node, type, isTemporary(node) ? TEMP_TYPE_ID : TYPE_ID);
 	}
 
 	private static TLAType getType(SemanticNode node, int paramId) {
@@ -1074,10 +1070,11 @@ public class TypeChecker {
 	}
 
 	private TLAType getLocalType(SemanticNode node) {
-		if (paramId != TYPE_ID && hasGlobalTyping(node)) {
-			return getType(node, TYPE_ID);
-		}
-		return getType(node, paramId);
+		return getType(node, isTemporary(node) ? TEMP_TYPE_ID : TYPE_ID);
+	}
+
+	private boolean isTemporary(SemanticNode node) {
+		return useTemporaryTypes && !hasGlobalTyping(node);
 	}
 
 	private static TLAType unify(TLAType toUnify, TLAType expected, String opMsg, SemanticNode n) throws TypeErrorException {
