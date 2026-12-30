@@ -509,4 +509,25 @@ public class ActionsTest {
 				+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testActionUsedAsOperationAndInExpression() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Inc == x' = x+1 \n"
+				+ "Next == (x < 3 /\\ Inc) \\/ Inc \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Next0 = ANY x_n WHERE x < 3 & x_n : INTEGER & x_n = x+1 THEN x := x_n END; \n"
+				+ " Inc = BEGIN x := x+1 END \n"
+				+ "END";
+		compare(expected, module);
+	}
 }

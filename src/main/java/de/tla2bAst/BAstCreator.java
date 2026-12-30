@@ -155,6 +155,9 @@ public class BAstCreator {
 		this.bMacroHandler = new BMacroHandler(specAnalyser, conEval);
 		this.recursiveFunctionHandler = new RecursiveFunctionHandler(specAnalyser);
 		this.moduleOpDefs = new HashSet<>(Arrays.asList(moduleNode.getOpDefs()));
+		// a B definition can not have the same name as an operation: inline calls of these definitions
+		Set<String> operationNames = specAnalyser.getBOperations().stream().map(BOperation::getName).collect(Collectors.toSet());
+		this.moduleOpDefs.removeIf(def -> operationNames.contains(getName(def)) && !isConstantOverride(def));
 
 		if (conEval != null) {
 			this.bConstants = conEval.getbConstantList();
@@ -215,7 +218,7 @@ public class BAstCreator {
 	private void createDefinitionClause() {
 		List<OpDefNode> bDefs = new ArrayList<>();
 		for (OpDefNode def : moduleNode.getOpDefs()) {
-			if (specAnalyser.getBDefinitions().contains(def)) {
+			if (specAnalyser.getBDefinitions().contains(def) && moduleOpDefs.contains(def)) {
 				if (isConstantOverride(def)) {
 					DebugUtils.printVeryVerboseMsg("Not creating B DEFINITION (in Override Table) " + def.getName() + " " + def);
 					continue;
