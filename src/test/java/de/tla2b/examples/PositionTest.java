@@ -58,4 +58,9 @@ public class PositionTest {
 	public void testUseOfIdentifier() throws Exception {
 		assertProbFileContains("less(p4(2,5,13,17),identifier(p4(2,5,13,13),n)");
 	}
+
+	@Test
+	public void testDefinitionOfInstance() throws Exception {
+		assertProbFileContains("predicate_definition(p4(2,5,1,17),'Small'");
+	}
 }

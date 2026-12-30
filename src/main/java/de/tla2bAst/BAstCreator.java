@@ -278,7 +278,7 @@ public class BAstCreator {
 					expr
 				);
 			}
-			PDefinition def = createPositionedNode(definition, opDefNode);
+			PDefinition def = createPositionedNode(definition, opDefNode.getSource());
 			bDefinitions.addDefinition(def);
 			defs.add(def);
 		}
