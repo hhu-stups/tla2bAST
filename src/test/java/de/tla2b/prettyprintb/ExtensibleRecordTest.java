@@ -116,4 +116,19 @@ public class ExtensibleRecordTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testExceptForExtensibleRecord() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "CONSTANTS k \n"
+			+ "ASSUME k \\in {[a |-> 1], [a |-> 1, b |-> 2]} /\\ [k EXCEPT !.a = @ + 1] # k \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "CONSTANTS k \n"
+			+ "PROPERTIES k : struct(a : POW(BOOL * INTEGER), b : POW(BOOL * INTEGER)) & (k : {rec(a : {(TRUE, 1)}, b : {}), rec(a : {(TRUE, 1)}, b : {(TRUE, 2)})} & rec(a : IF k'a = {} THEN {} ELSE {(TRUE, k'a(TRUE) + 1)} END, b : k'b) /= k) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

@@ -607,7 +607,7 @@ public class BAstCreator {
 			// TODO rename field name
 			String fieldName = stringNode.getRep().toString();
 			return evalAtNode(list, ((StructType) type).getType(fieldName),
-					new ARecordFieldExpression(base, new TIdentifierLiteral(fieldName)));
+					createFieldAccess((StructType) type, base, fieldName));
 		}
 	}
 
@@ -1551,11 +1551,7 @@ public class BAstCreator {
 				for (String fieldName : struct.getFields()) {
 					PExpression value;
 					if (pairMap.containsKey(fieldName)) {
-						value = pairMap.get(fieldName);
-						if (struct.isExtensible()) {
-							value = new ASetExtensionExpression(Collections.singletonList(
-									new ACoupleExpression(Arrays.asList(new ABooleanTrueExpression(), value))));
-						}
+						value = createFieldValue(struct, pairMap.get(fieldName));
 					} else if (struct.isExtensible()) {
 						value = new AEmptySetExpression();
 					} else { // this struct is extensible ; TODO: is this correct? by the ifs it is NOT extensible
@@ -1568,17 +1564,8 @@ public class BAstCreator {
 
 			case OPCODE_rs: { // $RcdSelect r.c
 				StructType struct = (StructType) typeTable.getType(n.getArgs()[0]);
-				if (struct.isExtensible()) {
-					return new AFunctionExpression(new ARecordFieldExpression(
-							visitExprOrOpArgNodeExpression(n.getArgs()[0]),
-							new TIdentifierLiteral(((StringNode) n.getArgs()[1]).getRep().toString())
-					), Collections.singletonList(new ABooleanTrueExpression()));
-				} else {
-					return new ARecordFieldExpression(
-							visitExprOrOpArgNodeExpression(n.getArgs()[0]),
-							new TIdentifierLiteral(((StringNode) n.getArgs()[1]).getRep().toString())
-					);
-				}
+				return createFieldAccess(struct, visitExprOrOpArgNodeExpression(n.getArgs()[0]),
+						((StringNode) n.getArgs()[1]).getRep().toString());
 			}
 
 			case OPCODE_prime: // prime
@@ -1667,12 +1654,17 @@ public class BAstCreator {
 			List<PRecEntry> list = new ArrayList<>();
 			for (String fieldName : structType.getFields()) {
 				ARecordFieldExpression select = new ARecordFieldExpression(prefix.clone(), new TIdentifierLiteral(fieldName));
-				list.add(new ARecEntry(
-						new TIdentifierLiteral(fieldName),
-						fieldName.equals(((StringNode) head).getRep().toString()) // field
-								? evalExceptValue(select, seqList, structType.getType(fieldName), val)
-								: select
-				));
+				PExpression value = select;
+				if (fieldName.equals(((StringNode) head).getRep().toString())) {
+					value = createFieldValue(structType, evalExceptValue(
+							createFieldAccess(structType, prefix.clone(), fieldName),
+							seqList, structType.getType(fieldName), val));
+					if (structType.isExtensible()) { // EXCEPT does not add missing fields
+						value = new AIfThenElseExpression(new AEqualPredicate(select, new AEmptySetExpression()),
+								new AEmptySetExpression(), new ArrayList<>(), value);
+					}
+				}
+				list.add(new ARecEntry(new TIdentifierLiteral(fieldName), value));
 			}
 			return new ARecExpression(list);
 		} else {
@@ -1685,6 +1677,20 @@ public class BAstCreator {
 					new ASetExtensionExpression(Collections.singletonList(new ACoupleExpression(coupleList)))
 			);
 		}
+	}
+
+	/**
+	 * The fields of extensible records are optional: they contain {(TRUE, value)} or {}.
+	 */
+	private static PExpression createFieldValue(StructType struct, PExpression value) {
+		return !struct.isExtensible() ? value : new ASetExtensionExpression(Collections.singletonList(
+				new ACoupleExpression(Arrays.asList(new ABooleanTrueExpression(), value))));
+	}
+
+	private static PExpression createFieldAccess(StructType struct, PExpression record, String fieldName) {
+		PExpression field = new ARecordFieldExpression(record, new TIdentifierLiteral(fieldName));
+		return !struct.isExtensible() ? field
+				: new AFunctionExpression(field, Collections.singletonList(new ABooleanTrueExpression()));
 	}
 
 	private PExpression createProjectionFunction(PExpression pair, int field, TLAType t) {
