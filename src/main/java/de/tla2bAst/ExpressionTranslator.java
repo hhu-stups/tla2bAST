@@ -21,6 +21,7 @@ import de.be4.classicalb.core.parser.node.Start;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.analysis.TypeChecker;
 import de.tla2b.exceptions.ExpressionTranslationException;
+import de.tla2b.exceptions.NotImplementedException;
 import de.tla2b.exceptions.TLA2BException;
 import de.tla2b.exceptions.TLA2BFrontEndException;
 import de.tla2b.global.BBuiltInOPs;
@@ -172,15 +173,16 @@ public class ExpressionTranslator {
 	 */
 	@Deprecated
 	public Start translate() {
-		SpecAnalyser specAnalyser = SpecAnalyser.createSpecAnalyserForTlaExpression(moduleNode);
-		TypeChecker tc = new TypeChecker(moduleNode, specAnalyser);
 		try {
-			tc.start();
+			SpecAnalyser specAnalyser = SpecAnalyser.createSpecAnalyserForTlaExpression(moduleNode);
+			new TypeChecker(moduleNode, specAnalyser).start();
+			return new BAstCreator(moduleNode, specAnalyser).getStartNode();
 		} catch (TLA2BException e) {
 			String message = "****TypeError****\n" + e.getLocalizedMessage() + "\n" + expr + "\n";
 			throw new ExpressionTranslationException(message);
+		} catch (NotImplementedException e) { // e.g. temporal operators
+			throw new ExpressionTranslationException(e.getMessage() + "\n" + expr + "\n");
 		}
-		return new BAstCreator(moduleNode, specAnalyser).getStartNode();
 	}
 
 	@Deprecated

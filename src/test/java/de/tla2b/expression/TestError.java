@@ -21,4 +21,14 @@ public class TestError {
 	public void testTypeError() throws Exception {
 		compareExpr(null, "1 = TRUE");
 	}
+
+	@Test(expected = ExpressionTranslationException.class)
+	public void testUnsupportedOperatorInTypeChecker() throws Exception {
+		compareExpr(null, "<>(1 = 1)");
+	}
+
+	@Test(expected = ExpressionTranslationException.class)
+	public void testUnsupportedOperatorInTranslation() throws Exception {
+		compareExpr(null, "x = 1 /\\ ENABLED (x = 1)");
+	}
 }
