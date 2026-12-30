@@ -1,9 +1,12 @@
 package de.tla2b.prettyprintb.standardmodules;
 
 import org.junit.Ignore;
+import de.tla2bAst.Translator;
+
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compare;
+import static org.junit.Assert.assertEquals;
 
 
 public class ModuleNaturalsTest {
@@ -89,6 +92,20 @@ public class ModuleNaturalsTest {
 			+ "PROPERTIES -3 - 2 * (-3 \\div 2) = 1 \n"
 			+ "END";
 		compare(expected, module);
+	}
+
+	@Test
+	public void testFlooredDivIsDeclared() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "ASSUME 7 \\div 2 = 3 \n"
+			+ "=================================";
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS EXTERNAL_FUNCTION_FDIV == INTEGER*INTEGER --> INTEGER; FDIV(x, y) == x/y \n"
+			+ "PROPERTIES FDIV(7, 2) = 3 \n"
+			+ "END";
+		String translation = Translator.translateModuleString("Testing", module, null);
+		assertEquals(expected.replaceAll("\\s", ""), translation.replaceAll("\\s", ""));
 	}
 
 }

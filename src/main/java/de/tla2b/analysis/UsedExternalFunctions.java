@@ -1,10 +1,13 @@
 package de.tla2b.analysis;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
 import de.be4.classicalb.core.parser.Definitions;
 import de.be4.classicalb.core.parser.IDefinitions;
+import de.be4.classicalb.core.parser.node.*;
 import de.be4.classicalb.core.parser.util.ASTBuilder;
 import de.tla2b.global.BBuiltIns;
 import de.tla2b.global.BBuiltInOPs;
@@ -15,6 +18,8 @@ import tlc2.tool.BuiltInOPs;
 import tlc2.tool.ToolGlobals;
 
 public class UsedExternalFunctions extends AbstractASTVisitor {
+
+	private static final String FDIV = "FDIV"; // used by the pretty printer for \\div
 
 	private final Set<String> usedExternalFunctions = new HashSet<>();
 
@@ -27,7 +32,24 @@ public class UsedExternalFunctions extends AbstractASTVisitor {
 		if (externalFunctions.usedExternalFunctions.contains(ASTBuilder.ASSERT_TRUE)) {
 			ASTBuilder.addAssertTrueDefinition(definitions);
 		}
+		if (externalFunctions.usedExternalFunctions.contains(FDIV)) {
+			addFlooredDivDefinition(definitions);
+		}
 		return definitions;
+	}
+
+	// same as in LibraryMath.def of ProB
+	private static void addFlooredDivDefinition(IDefinitions definitions) {
+		definitions.addDefinition(new AExpressionDefinitionDefinition(new TIdentifierLiteral(FDIV),
+				Arrays.asList(ASTBuilder.createIdentifier("x"), ASTBuilder.createIdentifier("y")),
+				new ADivExpression(ASTBuilder.createIdentifier("x"), ASTBuilder.createIdentifier("y"))),
+				IDefinitions.Type.Expression);
+		definitions.addDefinition(new AExpressionDefinitionDefinition(new TIdentifierLiteral("EXTERNAL_FUNCTION_" + FDIV),
+				new ArrayList<>(),
+				new ATotalFunctionExpression(
+						new AMultOrCartExpression(new AIntegerSetExpression(), new AIntegerSetExpression()),
+						new AIntegerSetExpression())),
+				IDefinitions.Type.Expression);
 	}
 
 	private UsedExternalFunctions(SpecAnalyser specAnalyser) {
@@ -69,8 +91,15 @@ public class UsedExternalFunctions extends AbstractASTVisitor {
 
 	@Override
 	public void visitBBuiltinsNode(OpApplNode n) {
-		if (BBuiltInOPs.getOpcode(n.getOperator().getName()) == BBuiltIns.B_OPCODE_assert) {
-			usedExternalFunctions.add(ASTBuilder.ASSERT_TRUE);
+		switch (BBuiltInOPs.getOpcode(n.getOperator().getName())) {
+			case BBuiltIns.B_OPCODE_assert:
+				usedExternalFunctions.add(ASTBuilder.ASSERT_TRUE);
+				break;
+			case BBuiltIns.B_OPCODE_div:
+			case BBuiltIns.B_OPCODE_mod:
+				usedExternalFunctions.add(FDIV);
+				break;
+			default:
 		}
 
 		for (ExprNode exprNode : n.getBdedQuantBounds()) {
