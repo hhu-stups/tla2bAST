@@ -259,4 +259,22 @@ public class MiscellaneousConstructsTest {
 
 		assertEquals(expectedTree, resultTree);
 	}
+
+	@Test
+	public void testChooseInNext() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "VARIABLES x \n"
+			+ "Init == x = 1 \n"
+			+ "Next == x' = CHOOSE y \\in {2} : TRUE \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS CHOOSE(X) == \"a member of X\"; EXTERNAL_FUNCTION_CHOOSE(T) == POW(T) --> T; \n"
+			+ "VARIABLES x \n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x : (x = 1) \n"
+			+ "OPERATIONS Next = x := CHOOSE({y | y : {2} & TRUE = TRUE}) \n"
+			+ "END";
+		compare(expected, module, "INIT Init NEXT Next");
+	}
 }

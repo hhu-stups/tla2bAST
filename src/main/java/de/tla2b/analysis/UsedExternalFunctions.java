@@ -35,6 +35,11 @@ public class UsedExternalFunctions extends AbstractASTVisitor {
 		for (OpDefNode def : specAnalyser.getUsedDefinitions()) {
 			visitDefinition(def);
 		}
+		// Init and Next are not in the used definitions if they are given by INIT and NEXT in the config file
+		specAnalyser.getInits().forEach(this::visitExprNode);
+		if (specAnalyser.getNext() != null) {
+			visitExprNode(specAnalyser.getNext());
+		}
 	}
 
 	@Override
