@@ -68,6 +68,8 @@ public class PredicateVsExpression {
 				case OPCODE_lnot: // ~ / \lnot
 				case OPCODE_be: // \E x \in S : P
 				case OPCODE_bf: // \A x \in S : P
+				case OPCODE_ue: // \E x : P
+				case OPCODE_uf: // \A x : P
 				case OPCODE_in: // \in
 				case OPCODE_notin: // \notin
 				case OPCODE_subseteq: // \subseteq {1,2} <: {1,2,3}

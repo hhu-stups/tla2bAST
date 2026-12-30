@@ -1166,6 +1166,16 @@ public class BAstCreator {
 				break;
 			}
 
+			case OPCODE_ue: // \E x : P
+				returnNode = new AExistsPredicate(createListOfParameters(n.getUnbdedQuantSymbols()),
+						visitExprOrOpArgNodePredicate(n.getArgs()[0]));
+				break;
+
+			case OPCODE_uf: // \A x : P
+				returnNode = new AForallPredicate(createListOfParameters(n.getUnbdedQuantSymbols()),
+						visitExprOrOpArgNodePredicate(n.getArgs()[0]));
+				break;
+
 			case OPCODE_eq: // =
 				returnNode = new AEqualPredicate(
 						visitExprOrOpArgNodeExpression(n.getArgs()[0]),
@@ -1281,6 +1291,8 @@ public class BAstCreator {
 			case OPCODE_subseteq: // \subseteq {1,2} <: {1,2,3}
 			case OPCODE_bf: // \A x \in S : P
 			case OPCODE_be: // \E x \in S : P
+			case OPCODE_ue: // \E x : P
+			case OPCODE_uf: // \A x : P
 				return new AConvertBoolExpression(visitBuiltInKindPredicate(n));
 
 			/*
@@ -1827,7 +1839,7 @@ public class BAstCreator {
 		return createPositionedNode(createIdentifierFromNodeWithoutPos(symbolNode), symbolNode);
 	}
 
-	private List<PExpression> createListOfParameters(FormalParamNode[][] params) {
+	private List<PExpression> createListOfParameters(FormalParamNode[]... params) {
 		List<PExpression> list = new ArrayList<>();
 		for (FormalParamNode[] formalParamNodes : params) {
 			for (FormalParamNode param : formalParamNodes) {

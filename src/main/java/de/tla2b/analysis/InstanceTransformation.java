@@ -198,6 +198,8 @@ public class InstanceTransformation {
 				return newNode;
 			}
 
+			case OPCODE_ue: // \E x : P
+			case OPCODE_uf: // \A x : P
 			case OPCODE_uc: { // CHOOSE x : P
 				return new OpApplNode(n.getOperator().getName(), copyParams(n.getUnbdedQuantSymbols()),
 						copyArgs(n.getArgs(), prefix), null, null, null, n.getTreeNode(), null);

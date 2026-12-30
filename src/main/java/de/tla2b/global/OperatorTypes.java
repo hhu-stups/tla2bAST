@@ -26,6 +26,8 @@ public final class OperatorTypes {
 		TLA_Predicate_Operators.add(OPCODE_lnot);
 		TLA_Predicate_Operators.add(OPCODE_be);
 		TLA_Predicate_Operators.add(OPCODE_bf);
+		TLA_Predicate_Operators.add(OPCODE_ue);
+		TLA_Predicate_Operators.add(OPCODE_uf);
 		TLA_Predicate_Operators.add(OPCODE_noteq);
 
 		BBuiltIn_Predicate_Operators = new HashSet<>();

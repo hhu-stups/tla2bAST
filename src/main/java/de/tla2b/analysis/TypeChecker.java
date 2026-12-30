@@ -420,6 +420,17 @@ public class TypeChecker {
 				return opType;
 			}
 
+			case OPCODE_ue: // \E x : P
+			case OPCODE_uf: { // \A x : P
+				TLAType opType = unify(BoolType.getInstance(), expected, n);
+				for (FormalParamNode param : n.getUnbdedQuantSymbols()) {
+					symbolNodeList.add(param);
+					setLocalTypeAndFollowers(param, new UntypedType());
+				}
+				visitExprOrOpArgNode(n.getArgs()[0], BoolType.getInstance());
+				return opType;
+			}
+
 			/*
 			 * Set Operators
 			 */

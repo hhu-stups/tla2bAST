@@ -364,14 +364,6 @@ public class ExpressionTranslator {
 				noVariables.add(treeNode.heirs()[0].getImage());
 				break;
 			}
-			case SyntaxTreeConstants.N_UnboundQuant: { // TODO: check: is this an unbounded quantifier with infinite domain or a quantifier that does not hide the quantified variables?
-				TreeNode[] children = treeNode.heirs();
-				//for (int i = 1; i < children.length - 2; i = i + 2) {
-					// System.out.println("N_UnboundQuant: "+children[i].getImage());
-				//}
-				searchVarInSyntaxTree(treeNode.heirs()[children.length - 1]);
-				break;
-			}
 			case SyntaxTreeConstants.N_IdentifierTuple: { // <<x, y>> in \E <<x, y>> \in S : e
 				TreeNode[] children = treeNode.heirs();
 				for (int i = 1; i < children.length; i = i + 2) {
@@ -379,6 +371,7 @@ public class ExpressionTranslator {
 				}
 				break;
 			}
+			case SyntaxTreeConstants.N_UnboundQuant: // \E x, y : e
 			case SyntaxTreeConstants.N_UnboundOrBoundChoose: { // not sure the format is the same as N_QuantBound
 				TreeNode[] children = treeNode.heirs();
 				for (int i = 1; i < children.length - 2; i = i + 2) {

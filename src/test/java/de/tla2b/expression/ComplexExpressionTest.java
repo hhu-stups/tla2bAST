@@ -120,6 +120,12 @@ public class ComplexExpressionTest {
 	}
 
 	@Test
+	public void testUnboundedQuantifier() throws Exception {
+		compareExpr("#(y,z).(y = 1 & z = y)", "\\E y, z : y = 1 /\\ z = y");
+		compareExpr("!(y).(y = 1 => y > 0)", "\\A y : y = 1 => y > 0");
+	}
+
+	@Test
 	public void testQuantifiedTuple() throws Exception {
 		compareExpr("!(a,b).((a,b) : {(1,2)} => a < b)", "\\A <<a,b>> \\in {<<1,2>>} : a < b");
 	}
