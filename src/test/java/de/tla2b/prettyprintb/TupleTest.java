@@ -156,4 +156,20 @@ public class TupleTest {
 	}
 
 
+
+	@Test
+	public void testDefinitionWithSequenceParameters() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "Lt(a, b) == a[1] < b[1] \\/ (a[1] = b[1] /\\ a[2] < b[2]) \n"
+			+ "ASSUME Lt(<<1,1>>, <<1,2>>) \n"
+			+ "=================================";
+
+		// the parameters must be sequences like the arguments and no tuples (prj1, prj2)
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS Lt(a, b) == a(1) < b(1) or (a(1) = b(1) & a(2) < b(2)) \n"
+			+ "PROPERTIES Lt([1,1], [1,2]) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

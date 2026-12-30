@@ -4,7 +4,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +56,7 @@ public class TypeChecker {
 	private final Set<OpDefNode> bDefinitions;
 
 	private final List<SymbolNode> symbolNodeList = new ArrayList<>();
-	private final Map<WeakReference<IDefaultableType>, Void> possibleUnfinishedTypes = new HashMap<>();
+	private final List<WeakReference<IDefaultableType>> possibleUnfinishedTypes = new ArrayList<>();
 
 	private final ModuleNode moduleNode;
 	private List<OpDeclNode> bConstList;
@@ -147,7 +147,9 @@ public class TypeChecker {
 	}
 
 	private void checkIfAllIdentifiersHaveAType() throws TLA2BException {
-		for (WeakReference<IDefaultableType> typeRef : possibleUnfinishedTypes.keySet()) {
+		// numbers first: TupleOrFunction can only become a sequence if the types of its components are known
+		possibleUnfinishedTypes.sort(Comparator.comparing(typeRef -> typeRef.get() instanceof TupleOrFunction));
+		for (WeakReference<IDefaultableType> typeRef : possibleUnfinishedTypes) {
 			IDefaultableType type = typeRef.get();
 			if (type != null) {
 				type.setToDefault();
@@ -1037,7 +1039,7 @@ public class TypeChecker {
 
 	private void setLocalType(SemanticNode node, TLAType type) {
 		if (type instanceof IDefaultableType) {
-			this.possibleUnfinishedTypes.put(new WeakReference<>((IDefaultableType) type), null);
+			this.possibleUnfinishedTypes.add(new WeakReference<>((IDefaultableType) type));
 		}
 		if (paramId != TYPE_ID && hasGlobalTyping(node)) {
 			setType(node, type, TYPE_ID);
