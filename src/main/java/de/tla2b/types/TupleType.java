@@ -135,7 +135,7 @@ public class TupleType extends AbstractHasFollowers {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < types.size(); i++) {
 			TLAType type = types.get(i);
-			if (i != 0 && type instanceof TupleType && ((TupleType) type).types.size() > 1) {
+			if (type instanceof TupleType && ((TupleType) type).types.size() > 1) {
 				sb.append("(").append(types.get(i)).append(")");
 			} else
 				sb.append(types.get(i));

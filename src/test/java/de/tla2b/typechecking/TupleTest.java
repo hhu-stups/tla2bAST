@@ -196,4 +196,16 @@ public class TupleTest {
 		assertEquals("struct(x:BOOL,y:INTEGER)*BOOL", t.getConstantType("k"));
 	}
 
+
+	@Test
+	public void testNestedTuple() throws TLA2BException {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS k, k2 \n"
+			+ "ASSUME k = <<1,TRUE,1>> /\\ k2 = << <<1,TRUE>>, 1>> \n"
+			+ "=================================";
+
+		TestTypeChecker t = TestUtil.typeCheckString(module);
+		assertEquals("INTEGER*BOOL*INTEGER", t.getConstantType("k"));
+		assertEquals("(INTEGER*BOOL)*INTEGER", t.getConstantType("k2"));
+	}
 }
