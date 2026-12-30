@@ -165,4 +165,40 @@ public class MacroTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRenamingInOperationWithExistingName() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "VARIABLES x, a_1 \n"
+			+ "Init == x = 1 /\\ a_1 = 5 \n"
+			+ "Op(a) == x' = a /\\ UNCHANGED a_1 \n"
+			+ "Next == \\E a \\in {1,2} : Op(a + a_1) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "VARIABLES x, a_1 \n"
+			+ "INVARIANT x : INTEGER & a_1 : INTEGER \n"
+			+ "INITIALISATION x,a_1:(x = 1 & a_1 = 5) \n"
+			+ "OPERATIONS \n"
+			+ " Op(a) = SELECT #(a_2).(a_2 : {1,2} & a = a_2 + a_1) THEN x := a END \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testRenamingWithExistingName() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS x_1 \n"
+			+ "def(y) == \\A x \\in {1}: y = x_1 \n"
+			+ "ASSUME x_1 = 3 /\\ \\E x \\in {3}: def(x) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS def(y) == !(x_2).(x_2 : {1} => y = x_1) \n"
+			+ "CONSTANTS x_1 \n"
+			+ "PROPERTIES x_1 : INTEGER & (x_1 = 3 & #(x).(x : {3} & def(x))) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import de.tla2b.analysis.AbstractASTVisitor;
 import de.tla2b.analysis.BOperation;
@@ -32,6 +33,9 @@ public class BMacroHandler extends AbstractASTVisitor {
 
 	public BMacroHandler(SpecAnalyser specAnalyser, ConfigfileEvaluator conEval) {
 		ModuleNode moduleNode = specAnalyser.getModuleNode();
+		Stream.of(moduleNode.getOpDefs(), moduleNode.getConstantDecls(), moduleNode.getVariableDecls())
+				.flatMap(Arrays::stream)
+				.forEach(symbol -> globalNames.add(symbol.getName().toString()));
 		List<OpDefNode> bDefs = Arrays.stream(moduleNode.getOpDefs())
 				.filter(def -> specAnalyser.getUsedDefinitions().contains(def))
 				.filter(def -> conEval == null || def.getArity() > 0 || !conEval.getConstantOverrides().containsValue(def))
