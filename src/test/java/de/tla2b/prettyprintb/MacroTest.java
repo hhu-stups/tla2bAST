@@ -137,4 +137,16 @@ public class MacroTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRenamingInLetDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "ASSUME LET def(y) == \\A x \\in {1}: y = 3 IN \\E x \\in {3}: def(x) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "PROPERTIES #(x).(x : {3} & !(x_1).(x_1 : {1} => x = 3)) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

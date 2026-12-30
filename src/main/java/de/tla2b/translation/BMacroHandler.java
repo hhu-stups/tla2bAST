@@ -68,6 +68,17 @@ public class BMacroHandler extends AbstractASTVisitor {
 		localVariables = null;
 	}
 
+	// LET definitions are inlined, so their calls are expanded like macros, too
+	@Override
+	public void visitLocalDefinition(OpDefNode def) {
+		List<FormalParamNode> params = Arrays.asList(def.getParams());
+		params.forEach(param -> parameterContext.put(param, new HashSet<>()));
+		definitionParameters.addAll(params);
+		Set<FormalParamNode> outerVariables = new HashSet<>(localVariables);
+		visitExprNode(def.getBody());
+		params.forEach(param -> parameterContext.get(param).removeAll(outerVariables));
+	}
+
 	@Override
 	public void visitAssumeNode(AssumeNode assumeNode) {
 		visitGlobalExpression(assumeNode.getAssume());
