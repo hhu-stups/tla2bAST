@@ -604,7 +604,7 @@ public class BAstCreator {
 		switch (n.getOperator().getKind()) {
 			case ConstantDeclKind:
 			case VariableDeclKind:
-				return createIdentifierFromNode(n.getOperator());
+				return createPositionedNode(createIdentifierFromNodeWithoutPos(n.getOperator()), n);
 			case FormalParamKind: {
 				FormalParamNode param = (FormalParamNode) n.getOperator();
 				ParamSubstitution substitution = paramSubstitutions.get(param);
@@ -651,7 +651,7 @@ public class BAstCreator {
 						return createProjectionFunction(createIdentifier(sb.toString()), number, new TupleType(typeList));
 					}
 				}
-				return createIdentifierFromNode(n.getOperator());
+				return createPositionedNode(createIdentifierFromNodeWithoutPos(n.getOperator()), n);
 			}
 			case BuiltInKind:
 				return visitBuiltInKindExpression(n);
