@@ -2,6 +2,7 @@ package de.tla2bAst;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -85,6 +86,8 @@ public class BAstCreator {
 	private final Set<OpDefNode> moduleOpDefs;
 	// substitution of the parameters of inlined definitions (e.g. LET definitions)
 	private Map<FormalParamNode, ParamSubstitution> paramSubstitutions = new HashMap<>();
+	// B names of parameters and quantified variables, if they are renamed in the current operation
+	private Map<FormalParamNode, String> operationNames = new HashMap<>();
 
 	/**
 	 * The argument of an inlined definition call together with the substitution environment of the caller.
@@ -97,6 +100,10 @@ public class BAstCreator {
 		private ParamSubstitution(ExprOrOpArgNode argument, Map<FormalParamNode, ParamSubstitution> environment) {
 			this.argument = argument;
 			this.environment = environment;
+		}
+
+		public ExprOrOpArgNode getArgument() {
+			return argument;
 		}
 	}
 
@@ -745,7 +752,10 @@ public class BAstCreator {
 			environment = new HashMap<>(caller);
 			FormalParamNode[] params = ((OpDefNode) call.getOperator()).getParams();
 			for (int i = 0; i < params.length; i++) {
-				environment.put(params[i], new ParamSubstitution(call.getArgs()[i], caller));
+				ExprOrOpArgNode arg = call.getArgs()[i];
+				SymbolNode symbol = arg instanceof OpApplNode && ((OpApplNode) arg).getArgs().length == 0 ? ((OpApplNode) arg).getOperator() : null;
+				// if the argument is just a parameter of an outer definition, use the argument of the outer call
+				environment.put(params[i], caller.getOrDefault(symbol, new ParamSubstitution(arg, caller)));
 			}
 		}
 		return environment;
@@ -753,6 +763,14 @@ public class BAstCreator {
 
 	public void setParamSubstitutions(Map<FormalParamNode, ParamSubstitution> paramSubstitutions) {
 		this.paramSubstitutions = paramSubstitutions;
+	}
+
+	public String createUnusedName(SymbolNode symbol, Collection<String> usedNames) {
+		return bMacroHandler.incName(getName(symbol), usedNames);
+	}
+
+	public void setOperationNames(Map<FormalParamNode, String> operationNames) {
+		this.operationNames = operationNames;
 	}
 
 	private String getName(SymbolNode def) {
@@ -1785,7 +1803,9 @@ public class BAstCreator {
 	// HELPER METHODS
 
 	public AIdentifierExpression createIdentifierFromNodeWithoutPos(SymbolNode symbolNode) {
-		if (bMacroHandler.containsSymbolNode(symbolNode)) {
+		if (operationNames.containsKey(symbolNode)) {
+			return createIdentifier(operationNames.get(symbolNode));
+		} else if (bMacroHandler.containsSymbolNode(symbolNode)) {
 			return createIdentifier(bMacroHandler.getNewName(symbolNode));
 		} else {
 			return createIdentifier(symbolNode.getName().toString());

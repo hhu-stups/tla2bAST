@@ -36,16 +36,14 @@ public class BOperation {
 	private final Map<OpDeclNode, ExprOrOpArgNode> assignments = new LinkedHashMap<>();
 	private final List<OpDeclNode> anyVariables = new ArrayList<>();
 	private final List<OpApplNode> definitionCalls;
-
-	public BOperation(String name, OpApplNode n, List<OpApplNode> existQuans, SpecAnalyser specAnalyser) {
-		this(name, n, existQuans, Collections.emptyList(), specAnalyser);
-	}
+	private final int numberOfCallerQuans;
+	private final boolean hasDefinitionParams;
 
 	/**
-	 * @param definitionCalls calls of definitions (outermost first) leading to this action;
-	 *                        their arguments are substituted for the parameters during the translation
+	 * @param numberOfCallerQuans number of the first quantifiers in existQuans which are outside of the innermost definition call
+	 * @param definitionCalls     calls of definitions (outermost first) leading to this action
 	 */
-	public BOperation(String name, OpApplNode n, List<OpApplNode> existQuans, List<OpApplNode> definitionCalls, SpecAnalyser specAnalyser) {
+	public BOperation(String name, OpApplNode n, List<OpApplNode> existQuans, int numberOfCallerQuans, List<OpApplNode> definitionCalls, SpecAnalyser specAnalyser) {
 		this.name = name;
 		this.node = n;
 		this.existQuans = existQuans;
@@ -53,16 +51,32 @@ public class BOperation {
 		OpDeclNode[] variableDecls = specAnalyser.getModuleNode().getVariableDecls();
 
 		// eval params
-		for (OpApplNode ex : existQuans) {
-			for (FormalParamNode[] param : ex.getBdedQuantSymbolLists()) { // (bounded exists)
-				formalParams.addAll(Arrays.asList(param));
-			}
+		// arguments are inlined for LET definitions (they can use variables of the caller) and if an argument is primed
+		this.hasDefinitionParams = !definitionCalls.isEmpty()
+				&& Arrays.asList(specAnalyser.getModuleNode().getOpDefs()).contains(getDefinition())
+				&& definitionCalls.stream().flatMap(call -> Arrays.stream(call.getArgs()))
+						.noneMatch(arg -> arg.levelCheck(1) && arg.getLevel() == 2);
+		this.numberOfCallerQuans = hasDefinitionParams ? numberOfCallerQuans : 0;
+		if (hasDefinitionParams) {
+			Collections.addAll(formalParams, getDefinition().getParams());
 		}
+		formalParams.addAll(getVariables(existQuans.subList(this.numberOfCallerQuans, existQuans.size())));
 		// DebugUtils.printDebugMsg("Constructing B Operation for TLA+ action: " + name);
 		findUnchangedVariablesInSemanticNode(node);
 		// System.out.println(" UNCHANGED = " + unchangedVariables.toString());
 		separateGuardsAndBeforeAfterPredicates(node);
 		findAssignments(variableDecls);
+	}
+
+	private OpDefNode getDefinition() {
+		return (OpDefNode) definitionCalls.get(definitionCalls.size() - 1).getOperator();
+	}
+
+	private static List<FormalParamNode> getVariables(List<OpApplNode> quantifiers) {
+		return quantifiers.stream()
+				.flatMap(quantifier -> Arrays.stream(quantifier.getBdedQuantSymbolLists()))
+				.flatMap(Arrays::stream)
+				.collect(Collectors.toList());
 	}
 
 	private static PSubstitution createAssignSubstitution(List<PExpression> lhsAssignment, List<PExpression> rhsAssignment) {
@@ -78,18 +92,54 @@ public class BOperation {
 
 	public AOperation getBOperation(BAstCreator bASTCreator) {
 		bASTCreator.setUnchangedVariablesNames(this.getUnchangedVariables());
-		bASTCreator.setParamSubstitutions(BAstCreator.createSubstitutionEnvironment(definitionCalls));
+		Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments = BAstCreator.createSubstitutionEnvironment(definitionCalls);
+		bASTCreator.setParamSubstitutions(arguments);
 		try {
-			return createBOperation(bASTCreator);
+			return createBOperation(bASTCreator, arguments);
 		} finally {
 			bASTCreator.setParamSubstitutions(new HashMap<>());
+			bASTCreator.setOperationNames(new HashMap<>());
 		}
 	}
 
-	private AOperation createBOperation(BAstCreator bASTCreator) {
+	/**
+	 * Translates the call of the action, e.g. {@code \E a \in S, b \in T : Op(a, b+1)} with {@code Op(x, y) == ...}
+	 * is translated to {@code #(b).(x : S & b : T & y = b+1)}.
+	 */
+	private List<PPredicate> createCallPredicates(BAstCreator bASTCreator, Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments) {
+		List<OpApplNode> callerQuans = existQuans.subList(0, numberOfCallerQuans);
+		List<FormalParamNode> callerVariables = getVariables(callerQuans);
+		Map<FormalParamNode, ExprOrOpArgNode> equations = new LinkedHashMap<>();
+		Map<FormalParamNode, String> names = new HashMap<>();
+		formalParams.forEach(param -> names.put(param, param.getName().toString()));
+
+		for (FormalParamNode param : getDefinition().getParams()) {
+			ExprOrOpArgNode arg = arguments.remove(param).getArgument();
+			if (arg instanceof OpApplNode && callerVariables.remove(((OpApplNode) arg).getOperator())) {
+				// the argument is just a variable of the caller: use the parameter instead of the variable
+				names.put((FormalParamNode) ((OpApplNode) arg).getOperator(), names.get(param));
+			} else {
+				equations.put(param, arg);
+			}
+		}
+		callerVariables.forEach(variable -> names.put(variable, bASTCreator.createUnusedName(variable, names.values())));
+		bASTCreator.setOperationNames(names);
+
+		List<PPredicate> predicates = callerQuans.stream().map(bASTCreator::visitBoundsOfLocalVariables).collect(Collectors.toList());
+		equations.forEach((param, arg) -> predicates.add(new AEqualPredicate(
+				bASTCreator.createIdentifierFromNode(param), bASTCreator.visitExprOrOpArgNodeExpression(arg))));
+		return callerVariables.isEmpty() ? predicates : Collections.singletonList(new AExistsPredicate(
+				callerVariables.stream().map(bASTCreator::createIdentifierFromNode).collect(Collectors.toList()),
+				ASTBuilder.createConjunction(predicates)));
+	}
+
+	private AOperation createBOperation(BAstCreator bASTCreator, Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments) {
 
 		List<PPredicate> whereList = new ArrayList<>();
-		for (OpApplNode o : this.getExistQuans()) {
+		if (hasDefinitionParams) {
+			whereList.addAll(createCallPredicates(bASTCreator, arguments));
+		}
+		for (OpApplNode o : existQuans.subList(numberOfCallerQuans, existQuans.size())) {
 			whereList.add(bASTCreator.visitBoundsOfLocalVariables(o));
 		}
 		for (ExprOrOpArgNode g : guards) {

@@ -278,7 +278,7 @@ public class ActionsTest {
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION x:(x = 1) \n"
-				+ "OPERATIONS Op = BEGIN x := 2 END \n"
+				+ "OPERATIONS Op(y) = SELECT y = 2 THEN x := y END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -297,7 +297,7 @@ public class ActionsTest {
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION x:(x = 1) \n"
-				+ "OPERATIONS Op(a,b) = SELECT a : {1} & b : {2} THEN x := 10*b + a END \n"
+				+ "OPERATIONS Op(a,b) = SELECT b : {1} & a : {2} THEN x := 10*a + b END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -317,7 +317,27 @@ public class ActionsTest {
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION x:(x = 1) \n"
-				+ "OPERATIONS Inner = BEGIN x := 2+1 END \n"
+				+ "OPERATIONS Inner(z) = SELECT z = 2+1 THEN x := z END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionArgumentPassedThroughDefinitions() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "a0(self) == x' = self \n"
+				+ "proc(self) == a0(self) \n"
+				+ "Next == \\E self \\in {0,1} : proc(self) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS a0(self) = SELECT self : {0,1} THEN x := self END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -338,7 +358,7 @@ public class ActionsTest {
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION x:(x = 1) \n"
-				+ "OPERATIONS Op = BEGIN x := Two END \n"
+				+ "OPERATIONS Op(y) = SELECT y = Two THEN x := y END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -361,6 +381,112 @@ public class ActionsTest {
 				+ "INITIALISATION x:(x = 1) \n"
 				+ "OPERATIONS \n"
 				+ " Op(y) = SELECT y : {2,3} THEN x := y END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionParametersUseNamesOfDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Op(y) == \\E a \\in {5} : x' = 10*y + a \n"
+				+ "Next == \\E a \\in {1,2} : Op(a) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Op(y,a) = SELECT y : {1,2} & a : {5} THEN x := 10*y + a END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionArgumentUsesVariableOfCaller() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Op(a) == x' = a \n"
+				+ "Next == \\E a, b \\in {1,2} : Op(a+1) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Op(a) = SELECT #(a_1,b).(a_1 : {1,2} & b : {1,2} & a = a_1+1) THEN x := a END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testPrimedActionArgumentInInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "---- MODULE Inner ---- \n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES z \n"
+				+ "Op(y) == y = z+1 \n"
+				+ "Step == Op(z') \n"
+				+ "==== \n"
+				+ "I == INSTANCE Inner WITH z <- x \n"
+				+ "Init == x = 1 \n"
+				+ "Next == I!Step \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " `I!Op` = ANY x_n WHERE x_n = x+1 & x_n : INTEGER THEN x := x_n END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testLocalActionUsesVariableOfCaller() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Next == \\E a \\in {1,2} : LET Op(y) == x' = a + y IN Op(3) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Op(a) = SELECT a : {1,2} THEN x := a + 3 END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testPrimedActionArgument() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Inner(v,w) == w = v+1 \n"
+				+ "Outer(v,w) == Inner(v,w) \n"
+				+ "Next == Outer(x,x') \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Inner = ANY x_n WHERE x_n = x+1 & x_n : INTEGER THEN x := x_n END \n"
 				+ "END";
 		compare(expected, module);
 	}

@@ -1,6 +1,7 @@
 package de.tla2b.translation;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -184,7 +185,7 @@ public class BMacroHandler extends AbstractASTVisitor {
 		return globalNames.contains(name);
 	}
 
-	private String incName(String name, Set<String> tempSet) {
+	public String incName(String name, Collection<String> tempSet) {
 		String res = name;
 		for (int i = 1; existingName(res) || tempSet.contains(res); i++) {
 			res = name + "_" + i;

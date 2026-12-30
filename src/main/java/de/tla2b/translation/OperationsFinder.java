@@ -32,6 +32,8 @@ public class OperationsFinder extends AbstractASTVisitor {
 	// a list containing all existential quantifier which will be parameters in the resulting B Machine
 	private final List<OpApplNode> definitionCalls = new ArrayList<>();
 	// calls of definitions (outermost first) leading to the currently visited action
+	private int numberOfCallerQuans = 0;
+	// number of quantifiers in exists which are outside of the innermost definition call
 	private final List<BOperation> bOperations;
 	private final List<String> generatedOperations = new ArrayList<>();
 
@@ -71,11 +73,13 @@ public class OperationsFinder extends AbstractASTVisitor {
 			return;
 		}
 
-		// TODO: remember params to omit unneeded in B operation
 		currentName = def.getName().toString();
+		int oldNumberOfCallerQuans = numberOfCallerQuans;
+		numberOfCallerQuans = exists.size();
 		definitionCalls.add(n);
 		visitExprNode(def.getBody());
 		definitionCalls.remove(definitionCalls.size() - 1);
+		numberOfCallerQuans = oldNumberOfCallerQuans;
 	}
 
 	@Override
@@ -147,7 +151,7 @@ public class OperationsFinder extends AbstractASTVisitor {
 
 	private void addOperation(String name, OpApplNode node, List<OpApplNode> exists, SpecAnalyser specAnalyser) {
 		if (!generatedOperations.contains(name)) {
-			bOperations.add(new BOperation(name, node, exists, new ArrayList<>(definitionCalls), specAnalyser));
+			bOperations.add(new BOperation(name, node, exists, numberOfCallerQuans, new ArrayList<>(definitionCalls), specAnalyser));
 			generatedOperations.add(name);
 			return;
 		}
