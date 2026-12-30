@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import de.tla2b.analysis.AbstractASTVisitor;
+import de.tla2b.analysis.BOperation;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.config.ConfigfileEvaluator;
 
@@ -33,6 +34,11 @@ public class BMacroHandler extends AbstractASTVisitor {
 			visitDefinition(opDefNode);
 		}
 		visitAssumptions(moduleNode.getAssumptions());
+		// Init and Next are not in the used definitions if they are given by INIT and NEXT in the config file
+		specAnalyser.getInits().forEach(this::visitGlobalExpression);
+		for (BOperation operation : specAnalyser.getBOperations()) {
+			visitGlobalExpression(operation.getNode());
+		}
 	}
 
 	public BMacroHandler() {
@@ -58,10 +64,14 @@ public class BMacroHandler extends AbstractASTVisitor {
 
 	@Override
 	public void visitAssumeNode(AssumeNode assumeNode) {
+		visitGlobalExpression(assumeNode.getAssume());
+	}
+
+	private void visitGlobalExpression(ExprNode expr) {
 		definitionParameters = new HashSet<>();
 		localVariables = new HashSet<>();
 
-		visitExprNode(assumeNode.getAssume());
+		visitExprNode(expr);
 
 		definitionParameters = null;
 		localVariables = null;

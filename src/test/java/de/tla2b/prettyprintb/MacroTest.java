@@ -101,4 +101,24 @@ public class MacroTest {
 		compare(expected, module);
 	}
 
+
+	@Test
+	public void testRenamingInNext() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "VARIABLES x \n"
+			+ "Init == x = 1 \n"
+			+ "def(y) == \\A a \\in {1}: y = 3 \n"
+			+ "Next == x' = x+1 /\\ \\A a \\in {2}: def(a) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS def(y) == !(a_1).(a_1 : {1} => y = 3); \n"
+			+ "VARIABLES x\n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x:(x = 1) \n"
+			+ "OPERATIONS Next = SELECT !(a).(a : {2} => def(a)) THEN x := x+1 END \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
