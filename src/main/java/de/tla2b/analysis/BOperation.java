@@ -362,6 +362,7 @@ public class BOperation {
 class PrimedVariablesFinder extends AbstractASTVisitor {
 	private final Set<SymbolNode> all;
 	private final Set<SymbolNode> twiceUsedVariables;
+	private final Set<SymbolNode> visitedDefinitions = new HashSet<>();
 
 	public PrimedVariablesFinder(List<ExprOrOpArgNode> list) {
 		this.all = new HashSet<>();
@@ -377,6 +378,14 @@ class PrimedVariablesFinder extends AbstractASTVisitor {
 			}
 		}
 		super.visitBuiltInNode(n);
+	}
+
+	@Override
+	public void visitUserDefinedNode(OpApplNode n) {
+		super.visitUserDefinedNode(n);
+		if (visitedDefinitions.add(n.getOperator())) { // definitions can be recursive
+			visitExprNode(((OpDefNode) n.getOperator()).getBody());
+		}
 	}
 
 	public Set<SymbolNode> getTwiceUsedVariables() {

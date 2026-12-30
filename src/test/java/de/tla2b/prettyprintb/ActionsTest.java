@@ -530,4 +530,25 @@ public class ActionsTest {
 				+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testPrimedVariableInCalledDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "P == x' < 4 \n"
+				+ "Next == x' = x+1 /\\ P \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "DEFINITIONS P == x_n < 4 \n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Next = ANY x_n WHERE x_n : INTEGER & x_n = x+1 & x_n < 4 THEN x := x_n END \n"
+				+ "END";
+		compare(expected, module);
+	}
 }
