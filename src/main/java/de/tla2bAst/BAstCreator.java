@@ -19,6 +19,7 @@ import de.be4.classicalb.core.parser.IDefinitions;
 import de.be4.classicalb.core.parser.analysis.prolog.NodeFileNumbers;
 import de.be4.classicalb.core.parser.node.*;
 import de.be4.classicalb.core.parser.util.ASTBuilder;
+import de.be4.classicalb.core.parser.util.PrettyPrinter;
 import de.hhu.stups.sablecc.patch.PositionedNode;
 import de.hhu.stups.sablecc.patch.SourcePosition;
 import de.tla2b.analysis.BOperation;
@@ -67,7 +68,7 @@ public class BAstCreator {
 	private List<PMachineClause> machineClauseList;
 	private ConfigfileEvaluator conEval;
 	private final SpecAnalyser specAnalyser;
-	private final TypeTable typeTable;
+	private TypeTable typeTable; // the types of the current definition
 	private final PredicateVsExpression predicateVsExpression;
 	private final BMacroHandler bMacroHandler;
 	private final RecursiveFunctionHandler recursiveFunctionHandler;
@@ -88,6 +89,8 @@ public class BAstCreator {
 	private final Set<OpDefNode> moduleOpDefs;
 	// substitution of the parameters of inlined definitions (e.g. LET definitions)
 	private Map<FormalParamNode, ParamSubstitution> paramSubstitutions = new HashMap<>();
+	// types of a definition call -> result of hasDifferentTypes
+	private final Map<TypeTable, Boolean> differentTypes = new HashMap<>();
 	// B names of parameters and quantified variables, if they are renamed in the current operation
 	private Map<FormalParamNode, String> operationNames = new HashMap<>();
 
@@ -244,7 +247,9 @@ public class BAstCreator {
 
 		List<PDefinition> defs = bDefinitions.getDefinitionNames().stream()
 				.map(bDefinitions::getDefinition).collect(Collectors.toList()); // add external functions
+		TypeTable moduleTypes = typeTable;
 		for (OpDefNode opDefNode : bDefs) {
+			typeTable = moduleTypes.getDefinition(opDefNode);
 			List<PExpression> params = Arrays.stream(opDefNode.getParams())
 				.map(this::createIdentifierFromNode)
 				.collect(Collectors.toList());
@@ -300,6 +305,7 @@ public class BAstCreator {
 			bDefinitions.addDefinition(def);
 			defs.add(def);
 		}
+		typeTable = moduleTypes;
 
 		if (!defs.isEmpty()) {
 			machineClauseList.add(new ADefinitionsMachineClause(defs));
@@ -694,7 +700,7 @@ public class BAstCreator {
 		if (specAnalyser.getRecursiveFunctions().contains(def)) {
 			return new AEqualPredicate(visitUserdefinedOpExpression(n), new ABooleanTrueExpression());
 		}
-		if (moduleOpDefs.contains(def)) {
+		if (moduleOpDefs.contains(def) && !hasDifferentTypes(n)) {
 			if (isConstantOverride(def)) {
 				return new AEqualPredicate(visitUserdefinedOpExpression(n), new ABooleanTrueExpression());
 			}
@@ -711,6 +717,34 @@ public class BAstCreator {
 		}
 	}
 
+	/**
+	 * @return true if the B definition can not be used for this call, because it was created for arguments of other types
+	 */
+	private boolean hasDifferentTypes(OpApplNode call) {
+		OpDefNode def = (OpDefNode) call.getOperator();
+		TypeTable callTypes = typeTable.getCall(call);
+		TypeTable definitionTypes = typeTable.getDefinition(def);
+		if (def.getArity() == 0 || def.isStandardModule() || callTypes == definitionTypes) {
+			return false;
+		}
+		if (!differentTypes.containsKey(callTypes)) {
+			differentTypes.put(callTypes, !translateBody(def, callTypes).equals(translateBody(def, definitionTypes)));
+		}
+		return differentTypes.get(callTypes);
+	}
+
+	private String translateBody(OpDefNode def, TypeTable types) {
+		TypeTable callerTypes = typeTable;
+		typeTable = types;
+		try {
+			PrettyPrinter printer = new PrettyPrinter();
+			visitExprNodeExpression(def.getBody()).apply(printer);
+			return printer.getPrettyPrint();
+		} finally {
+			typeTable = callerTypes;
+		}
+	}
+
 	private boolean isConstantOverride(OpDefNode def) {
 		// a constant with parameters is no B constant, its calls are replaced by calls of the definition (see ModuleOverrider)
 		return conEval != null && def.getArity() == 0 && conEval.getConstantOverrides().containsValue(def);
@@ -720,20 +754,24 @@ public class BAstCreator {
 	 * Translates the body of the called definition (e.g. a LET definition) with its parameters substituted by the arguments.
 	 */
 	public PPredicate visitInlinedDefinitionPredicate(OpApplNode n) {
+		TypeTable callerTypes = typeTable;
 		Map<FormalParamNode, ParamSubstitution> callerEnvironment = enterInlinedDefinition(n);
 		try {
 			return visitExprNodePredicate(((OpDefNode) n.getOperator()).getBody());
 		} finally {
 			paramSubstitutions = callerEnvironment;
+			typeTable = callerTypes;
 		}
 	}
 
 	private PExpression visitInlinedDefinitionExpression(OpApplNode n) {
+		TypeTable callerTypes = typeTable;
 		Map<FormalParamNode, ParamSubstitution> callerEnvironment = enterInlinedDefinition(n);
 		try {
 			return visitExprNodeExpression(((OpDefNode) n.getOperator()).getBody());
 		} finally {
 			paramSubstitutions = callerEnvironment;
+			typeTable = callerTypes;
 		}
 	}
 
@@ -746,6 +784,7 @@ public class BAstCreator {
 				environment.put(params[i], new ParamSubstitution(n.getArgs()[i], callerEnvironment));
 			}
 			paramSubstitutions = environment;
+			typeTable = typeTable.getCall(n);
 		}
 		return callerEnvironment;
 	}
@@ -813,7 +852,7 @@ public class BAstCreator {
 			}
 		}
 
-		if (moduleOpDefs.contains(def)) {
+		if (moduleOpDefs.contains(def) && !hasDifferentTypes(n)) {
 			List<PExpression> params = visitArgs(n);
 
 			if (isConstantOverride(def)) {
@@ -1416,7 +1455,9 @@ public class BAstCreator {
 					NumeralNode num = (NumeralNode) n.getArgs()[1];
 					int field = num.val();
 					PExpression pair = visitExprOrOpArgNodeExpression(n.getArgs()[0]);
-					return createProjectionFunction(pair, field, t);
+					TLAType general = typeTable.getGeneralType(n.getArgs()[0]);
+					// if possible, use a projection that is correct for all calls of the definition
+					return createProjectionFunction(pair, field, general instanceof TupleType && general.isUntyped() ? general : t);
 				} else {
 					AFunctionExpression func = new AFunctionExpression();
 					func.setIdentifier(visitExprOrOpArgNodeExpression(n.getArgs()[0]));
@@ -1902,6 +1943,10 @@ public class BAstCreator {
 
 	public TypeTable getTypeTable() {
 		return typeTable;
+	}
+
+	public void setTypeTable(TypeTable typeTable) {
+		this.typeTable = typeTable;
 	}
 
 	public Map<Node, TLAType> getTypes() {

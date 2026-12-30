@@ -7,6 +7,7 @@ import de.tla2b.types.AbstractHasFollowers;
 import de.tla2b.types.TLAType;
 
 import tla2sany.semantic.OpApplNode;
+import tla2sany.semantic.OpDefNode;
 import tla2sany.semantic.SemanticNode;
 
 /**
@@ -19,7 +20,7 @@ public class TypeTable {
 
 	private final TypeTable caller; // null for the types of the module
 	private final Map<SemanticNode, Entry> entries = new IdentityHashMap<>();
-	private final Map<OpApplNode, TypeTable> calls = new IdentityHashMap<>();
+	private final Map<SemanticNode, TypeTable> calls = new IdentityHashMap<>(); // also: definition -> types of its first call
 
 	private TypeTable(TypeTable caller) {
 		this.caller = caller;
@@ -55,6 +56,13 @@ public class TypeTable {
 		return caller == null ? null : caller.getType(node);
 	}
 
+	/**
+	 * @return the type without considering the arguments of the current definition call; can be untyped
+	 */
+	public TLAType getGeneralType(SemanticNode node) {
+		return caller == null ? getType(node) : caller.getGeneralType(node);
+	}
+
 	public void setType(SemanticNode node, TLAType type) {
 		getEntry(node).type = type;
 	}
@@ -78,6 +86,17 @@ public class TypeTable {
 		}
 		// definitions without parameters have no own table
 		return caller == null ? this : caller.getCall(call);
+	}
+
+	void addDefinition(OpDefNode def, TypeTable types) {
+		calls.putIfAbsent(def, types);
+	}
+
+	/**
+	 * @return the types that are used for the B definition: the types of the first call of the definition.
+	 */
+	public TypeTable getDefinition(OpDefNode def) {
+		return caller == null ? calls.getOrDefault(def, this) : caller.getDefinition(def);
 	}
 
 	/**

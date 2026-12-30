@@ -100,4 +100,20 @@ public class ExtensibleRecordTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testDefinitionForExtensibleAndOtherRecords() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS k \n"
+			+ "Get(r) == r.a \n"
+			+ "ASSUME k = {[a |-> 1], [a |-> 1, b |-> 2]} /\\ (\\A r \\in k : Get(r) = 1) /\\ Get([a |-> 5]) = 5 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS Get(r) == r'a(TRUE) \n"
+			+ "CONSTANTS k \n"
+			+ "PROPERTIES k : POW(struct(a : POW(BOOL * INTEGER), b : POW(BOOL * INTEGER))) & (k = {rec(a : {(TRUE, 1)}, b : {}), rec(a : {(TRUE, 1)}, b : {(TRUE, 2)})} & !(r).(r : k => Get(r) = 1) & rec(a : 5)'a = 5) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

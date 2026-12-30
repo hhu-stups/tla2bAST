@@ -64,6 +64,7 @@ public class TypeChecker {
 	private final List<WeakReference<IDefaultableType>> possibleUnfinishedTypes = new ArrayList<>();
 
 	private final TypeTable typeTable;
+	private boolean inGeneralDefinition = false; // the types of the parameters are not known yet
 	private TypeTable currentTypes; // the types of the current definition call or typeTable
 	private final ModuleNode moduleNode;
 	private List<OpDeclNode> bConstList;
@@ -215,7 +216,10 @@ public class TypeChecker {
 			}
 			setLocalTypeAndFollowers(p, new UntypedType());
 		}
+		boolean oldInGeneralDefinition = inGeneralDefinition;
+		inGeneralDefinition |= def.getArity() > 0;
 		TLAType found = visitExprNode(def.getBody(), new UntypedType());
+		inGeneralDefinition = oldInGeneralDefinition;
 		setLocalTypeAndFollowers(def, found);
 	}
 
@@ -356,6 +360,9 @@ public class TypeChecker {
 
 				TLAType found;
 				if (generic) {
+					if (!inGeneralDefinition) {
+						typeTable.addDefinition(def, callTypes);
+					}
 					// evaluate the body of the definition again
 					TypeTable callerTypes = currentTypes;
 					currentTypes = callTypes;

@@ -119,10 +119,15 @@ public class BOperation {
 		bASTCreator.setUnchangedVariablesNames(this.getUnchangedVariables());
 		Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments = BAstCreator.createSubstitutionEnvironment(definitionCalls);
 		bASTCreator.setParamSubstitutions(arguments);
+		TypeTable moduleTypes = bASTCreator.getTypeTable();
+		for (OpApplNode call : definitionCalls) {
+			bASTCreator.setTypeTable(bASTCreator.getTypeTable().getCall(call));
+		}
 		try {
 			return createBOperation(bASTCreator, arguments);
 		} finally {
 			bASTCreator.setParamSubstitutions(new HashMap<>());
+			bASTCreator.setTypeTable(moduleTypes);
 			bASTCreator.setOperationNames(new HashMap<>());
 		}
 	}

@@ -104,4 +104,18 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testDefinitionWithTypesOfFirstCall() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "Pair(a, b) == <<a, b>> \n"
+			+ "ASSUME Pair(1, 2) = <<1, 2>> /\\ Pair(1, TRUE)[1] = 1 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS Pair(a, b) == [a, b] \n"
+			+ "PROPERTIES Pair(1, 2) = [1, 2] & prj1(INTEGER, BOOL)((1, TRUE)) = 1 \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
