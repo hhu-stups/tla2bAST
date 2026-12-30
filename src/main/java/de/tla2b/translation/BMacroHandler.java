@@ -108,6 +108,15 @@ public class BMacroHandler extends AbstractASTVisitor {
 				localVariables.removeAll(set);
 				return;
 			}
+			case OPCODE_ue: // \E x : P
+			case OPCODE_uf: // \A x : P
+			case OPCODE_uc: { // CHOOSE x : P
+				List<FormalParamNode> variables = Arrays.asList(n.getUnbdedQuantSymbols());
+				localVariables.addAll(variables);
+				super.visitBuiltInNode(n);
+				localVariables.removeAll(variables);
+				return;
+			}
 			default:
 				super.visitBuiltInNode(n);
 		}

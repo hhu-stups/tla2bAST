@@ -121,4 +121,20 @@ public class MacroTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testUnboundedQuantifierInDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "P(y) == \\E z : z = y \n"
+			+ "ASSUME \\E z \\in {1} : P(z) \n"
+			+ "=================================";
+
+		// z must be renamed, because P(z) would be #(z).(z = z)
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS P(y) == #(z_1).(z_1 = y) \n"
+			+ "PROPERTIES #(z).(z : {1} & P(z)) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
