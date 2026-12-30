@@ -205,9 +205,22 @@ public class Translator {
 		return String.join("\n", allMessages) + "\n";
 	}
 
+	/**
+	 * Translates the parsed module to a B machine. The phases work on the semantic tree of SANY and modify it:
+	 * <ol>
+	 * <li>{@link InstanceTransformation}: replaces definitions of INSTANCE by copies with substituted parameters</li>
+	 * <li>{@link SymbolSorter}: restores the order of the declarations and definitions in the TLA+ file</li>
+	 * <li>{@link ConfigfileEvaluator}: finds the definitions and values given in the config file (optional)</li>
+	 * <li>{@link ModuleOverrider}: applies the overrides of the config file, e.g. {@code Op <- MyOp} (optional)</li>
+	 * <li>{@link SpecAnalyser}: finds Init, Next and the invariants, splits Next into operations
+	 *     and collects the definitions that are needed</li>
+	 * <li>{@link TypeChecker}: infers the types and stores them at the nodes of the semantic tree</li>
+	 * <li>{@link BAstCreator}: creates the B machine</li>
+	 * </ol>
+	 */
 	public Start translate() throws TLA2BException {
 		InstanceTransformation.run(moduleNode);
-		SymbolSorter.sort(moduleNode); // what is the benefit of this?
+		SymbolSorter.sort(moduleNode);
 
 		ConfigfileEvaluator conEval = null;
 		if (modelConfig != null) {

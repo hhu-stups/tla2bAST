@@ -56,6 +56,10 @@ import static de.tla2b.global.BBuiltIns.*;
 import static tla2sany.semantic.ASTConstants.*;
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Creates the B machine from the semantic tree of SANY: one method createXClause for each clause of the machine,
+ * visitXPredicate and visitXExpression for formulas. The types must already be known, see {@link TypeChecker}.
+ */
 public class BAstCreator {
 
 	private List<PMachineClause> machineClauseList;

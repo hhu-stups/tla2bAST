@@ -7,6 +7,10 @@ import tla2sany.semantic.OpDefNode;
 import java.util.Arrays;
 import java.util.Comparator;
 
+/**
+ * Sorts constants, variables and definitions by their order in the TLA+ file.
+ * SANY returns them in the order of a hash table.
+ */
 public class SymbolSorter {
 
 	public static void sort(ModuleNode moduleNode) {

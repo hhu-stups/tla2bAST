@@ -10,6 +10,10 @@ import de.tla2b.analysis.SpecAnalyser;
 
 import tla2sany.semantic.*;
 
+/**
+ * Finds the definitions which appear in the DEFINITIONS clause of the B machine.
+ * In contrast to {@link UsedDefinitionsFinder}, actions which are translated to operations are not included.
+ */
 public class BDefinitionsFinder extends AbstractASTVisitor {
 	private final Set<OpDefNode> bDefinitionsSet = new HashSet<>();
 

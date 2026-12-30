@@ -13,6 +13,10 @@ import static de.tla2b.global.BBuiltIns.*;
 import static tla2sany.semantic.ASTConstants.*;
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Decides for each definition if it is a predicate or an expression in B.
+ * TLA+ does not distinguish them: a definition like {@code x = 1} can also be used as a Boolean value.
+ */
 public class PredicateVsExpression {
 
 	private final Map<OpDefNode, DefinitionType> definitionsTypeMap = new HashMap<>();

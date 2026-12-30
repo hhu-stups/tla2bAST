@@ -19,6 +19,11 @@ import util.UniqueString;
 import static tla2sany.semantic.ASTConstants.*;
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Splits the next-state relation into B operations: at each disjunction and in the body of each
+ * {@code \E x \in S} and each called action. An operation gets the name of the innermost called definition;
+ * if this definition is a disjunction, its parts are numbered, e.g. Next0 and Next1.
+ */
 public class OperationsFinder extends AbstractASTVisitor {
 	private final SpecAnalyser specAnalyser;
 

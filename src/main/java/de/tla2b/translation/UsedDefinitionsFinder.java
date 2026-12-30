@@ -14,6 +14,10 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Finds all definitions which are reachable from Init, Next, the invariants, the assumptions and the config file.
+ * Other definitions are ignored, because they can contain unsupported constructs.
+ */
 public class UsedDefinitionsFinder extends AbstractASTVisitor {
 
 	private final Set<OpDefNode> usedDefinitions = new HashSet<>();

@@ -17,6 +17,10 @@ import tlc2.tool.BuiltInOPs;
 
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Finds variables and outer parameters used in recursive functions. Recursive functions are translated to constants,
+ * which can not access them, so they become additional parameters.
+ */
 public class RecursiveFunctionHandler extends AbstractASTVisitor {
 
 	private List<FormalParamNode> paramList;

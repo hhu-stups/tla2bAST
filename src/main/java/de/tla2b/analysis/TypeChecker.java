@@ -45,6 +45,13 @@ import static de.tla2b.global.TranslationGlobals.*;
 import static tla2sany.semantic.ASTConstants.*;
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Infers the types of all constants, variables, parameters and expressions by unification.
+ * The types are stored at the nodes of the semantic tree, see {@link #getType(SemanticNode)}.
+ * <p>
+ * Definitions are polymorphic: at each call, the body is checked again with the types of the arguments.
+ * These types are stored separately ({@link #TEMP_TYPE_ID}) to keep the general types of the definition.
+ */
 public class TypeChecker {
 
 	private static final int TEMP_TYPE_ID = 6;

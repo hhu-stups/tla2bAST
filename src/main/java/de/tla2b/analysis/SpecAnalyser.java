@@ -25,6 +25,16 @@ import tla2sany.semantic.*;
 import tlc2.tool.BuiltInOPs;
 import tlc2.tool.ToolGlobals;
 
+/**
+ * Collects the parts of the module which are needed for the B machine:
+ * <ul>
+ * <li>Init, Next and the invariants: from the config file or, without a config file, by default names like "Init"</li>
+ * <li>the operations, see {@link OperationsFinder}</li>
+ * <li>the used definitions (need a type), see {@link UsedDefinitionsFinder}</li>
+ * <li>the B definitions (appear in the DEFINITIONS clause), see {@link BDefinitionsFinder}</li>
+ * <li>recursive functions (become constants)</li>
+ * </ul>
+ */
 public class SpecAnalyser {
 	private OpDefNode spec;
 	private OpDefNode init;

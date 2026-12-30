@@ -20,6 +20,11 @@ import tlc2.tool.BuiltInOPs;
 
 import static tlc2.tool.ToolGlobals.*;
 
+/**
+ * Renames quantified variables if necessary, because B definitions are macros.
+ * For example, with {@code P(y) == \E z \in S : z = y} the call {@code P(z)} would be expanded to
+ * {@code #(z).(z : S & z = z)}. Therefore, the z in the definition is renamed to z_1.
+ */
 public class BMacroHandler extends AbstractASTVisitor {
 
 	private final Map<FormalParamNode, String> renamingTable = new HashMap<>();
