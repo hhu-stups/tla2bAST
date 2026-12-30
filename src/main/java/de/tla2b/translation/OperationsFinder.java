@@ -8,7 +8,6 @@ import de.tla2b.analysis.BOperation;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.global.BBuiltIns;
 import de.tla2b.global.BBuiltInOPs;
-import de.tla2b.global.TranslationGlobals;
 import de.tla2b.util.DebugUtils;
 
 import tla2sany.semantic.*;
@@ -26,6 +25,8 @@ public class OperationsFinder extends AbstractASTVisitor {
 	private String currentName;
 	private List<OpApplNode> exists;
 	// a list containing all existential quantifier which will be parameters in the resulting B Machine
+	private final List<OpApplNode> definitionCalls = new ArrayList<>();
+	// calls of definitions (outermost first) leading to the currently visited action
 	private final List<BOperation> bOperations;
 	private final List<String> generatedOperations = new ArrayList<>();
 
@@ -65,12 +66,11 @@ public class OperationsFinder extends AbstractASTVisitor {
 			return;
 		}
 
-		for (int i = 0; i < def.getParams().length; i++) {
-			def.getParams()[i].setToolObject(TranslationGlobals.SUBSTITUTE_PARAM, n.getArgs()[i]);
-		}
 		// TODO: remember params to omit unneeded in B operation
 		currentName = def.getName().toString();
+		definitionCalls.add(n);
 		visitExprNode(def.getBody());
+		definitionCalls.remove(definitionCalls.size() - 1);
 	}
 
 	@Override
@@ -142,7 +142,7 @@ public class OperationsFinder extends AbstractASTVisitor {
 
 	private void addOperation(String name, OpApplNode node, List<OpApplNode> exists, SpecAnalyser specAnalyser) {
 		if (!generatedOperations.contains(name)) {
-			bOperations.add(new BOperation(name, node, exists, specAnalyser));
+			bOperations.add(new BOperation(name, node, exists, new ArrayList<>(definitionCalls), specAnalyser));
 			generatedOperations.add(name);
 			return;
 		}

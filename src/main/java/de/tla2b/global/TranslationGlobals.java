@@ -21,7 +21,6 @@ public interface TranslationGlobals {
 	int CONSTANT_OBJECT = 18;
 	int DEF_OBJECT = 19;
 	int NEW_NAME = 20;
-	int SUBSTITUTE_PARAM = 29;
 	int TUPLE = 30;
 
 	String CHOOSE = " CHOOSE(X) == \"a member of X\"; EXTERNAL_FUNCTION_CHOOSE(T) == (POW(T)-->T)";

@@ -27,6 +27,12 @@ public class BDefinitionsFinder extends AbstractASTVisitor {
 					visitExprNode(exprNode);
 				}
 			}
+			// the arguments are inlined in the operation
+			for (OpApplNode call : op.getDefinitionCalls()) {
+				for (ExprOrOpArgNode arg : call.getArgs()) {
+					visitExprOrOpArgNode(arg);
+				}
+			}
 		}
 
 		if (specAnalyser.getInits() != null) {

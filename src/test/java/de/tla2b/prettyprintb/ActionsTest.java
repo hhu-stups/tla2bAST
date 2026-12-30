@@ -265,6 +265,85 @@ public class ActionsTest {
 	}
 
 	@Test
+	public void testActionArgument() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Op(y) == x' = y \n"
+				+ "Next == Op(2) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS Op = BEGIN x := 2 END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionArgumentsSwapped() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Op(a,b) == x' = 10*a + b \n"
+				+ "Next == \\E a \\in {1}, b \\in {2} : Op(b,a) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS Op(a,b) = SELECT a : {1} & b : {2} THEN x := 10*b + a END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionArgumentOfNestedCall() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Inner(z) == x' = z \n"
+				+ "Outer(y) == Inner(y+1) \n"
+				+ "Next == Outer(2) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS Inner = BEGIN x := 2+1 END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testActionArgumentUsesDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Two == 2 \n"
+				+ "Op(y) == x' = y \n"
+				+ "Next == Op(Two) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "DEFINITIONS Two == 2 \n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS Op = BEGIN x := Two END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
 	@Ignore("not implemented yet, one operation in the disjunction is ignored")
 	public void testOperationsWithSameName() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"

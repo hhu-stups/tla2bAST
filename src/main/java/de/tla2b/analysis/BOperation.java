@@ -263,6 +263,10 @@ public class BOperation {
 		return new ArrayList<>(existQuans);
 	}
 
+	public List<OpApplNode> getDefinitionCalls() {
+		return new ArrayList<>(definitionCalls);
+	}
+
 	public List<String> getOpParams() {
 		return formalParams.stream().map(f -> f.getName().toString()).collect(Collectors.toList());
 	}
