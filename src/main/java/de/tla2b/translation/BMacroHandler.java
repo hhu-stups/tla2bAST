@@ -162,7 +162,12 @@ public class BMacroHandler extends AbstractASTVisitor {
 		for (int i = 0; i < arguments.length; i++) {
 			Set<FormalParamNode> set = getContextOfParam(params[i]);
 			addToIllegalParams(set);
+			// a parameter used in the argument is also in the scope of the variables in the called definition
+			Set<FormalParamNode> oldLocalVariables = localVariables;
+			localVariables = new HashSet<>(localVariables);
+			localVariables.addAll(set);
 			visitExprOrOpArgNode(arguments[i]);
+			localVariables = oldLocalVariables;
 			illegalParams.removeAll(set);
 		}
 	}

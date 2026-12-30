@@ -149,4 +149,20 @@ public class MacroTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRenamingWithPassedParameter() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "def(y) == \\A x \\in {1}: y = 3 \n"
+			+ "foo(z) == def(z) \n"
+			+ "ASSUME \\E x \\in {3}: foo(x) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS def(y) == !(x_1).(x_1 : {1} => y = 3); \n"
+			+ "foo(z) == def(z) \n"
+			+ "PROPERTIES #(x).(x : {3} & foo(x)) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
