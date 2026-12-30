@@ -201,4 +201,22 @@ public class MacroTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRenamingOfOperationParameters() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "VARIABLES x \n"
+			+ "Init == x = 1 \n"
+			+ "Next == LET P(y) == \\E a \\in {5} : x' = 10*y + a IN \\E a \\in {1,2} : P(a) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "VARIABLES x \n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x : (x = 1) \n"
+			+ "OPERATIONS P(a, a_1) = SELECT a : {1,2} & a_1 : {5} THEN x := 10*a + a_1 END \n"
+			+ "END";
+		compare(expected, module, "INIT Init NEXT Next");
+	}
 }

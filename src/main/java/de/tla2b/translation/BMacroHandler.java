@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import de.tla2b.analysis.AbstractASTVisitor;
-import de.tla2b.analysis.BOperation;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.config.ConfigfileEvaluator;
 
@@ -46,8 +45,8 @@ public class BMacroHandler extends AbstractASTVisitor {
 		visitAssumptions(moduleNode.getAssumptions());
 		// Init and Next are not in the used definitions if they are given by INIT and NEXT in the config file
 		specAnalyser.getInits().forEach(this::visitGlobalExpression);
-		for (BOperation operation : specAnalyser.getBOperations()) {
-			visitGlobalExpression(operation.getNode());
+		if (specAnalyser.getNext() != null) {
+			visitGlobalExpression(specAnalyser.getNext());
 		}
 	}
 
