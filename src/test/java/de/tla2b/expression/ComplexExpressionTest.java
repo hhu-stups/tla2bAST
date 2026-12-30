@@ -118,4 +118,9 @@ public class ComplexExpressionTest {
 		compareExpr("{f|f:POW(INTEGER*BOOL) & card(UNION(x).(x:f|{prj1(INTEGER,BOOL)(x)}))=card(f)}",
 			"{f \\in SUBSET (Int \\times BOOLEAN): Cardinality({ x[1] :x \\in f}) = Cardinality(f)}");
 	}
+
+	@Test
+	public void testQuantifiedTuple() throws Exception {
+		compareExpr("!(a,b).((a,b) : {(1,2)} => a < b)", "\\A <<a,b>> \\in {<<1,2>>} : a < b");
+	}
 }
