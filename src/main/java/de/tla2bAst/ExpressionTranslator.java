@@ -432,7 +432,8 @@ public class ExpressionTranslator {
 				setTypeExistingDeclNode(node);
 			for (OpDefNode node : moduleNode.getOpDefs()) {
 				SymbolNode fromSpec = namingMap.get(node.getName().toString());
-				if (fromSpec != null) { // a definition with the same name exists in module context
+				// only the dummy definitions of parse(), the standard modules contain further definitions like SelectSeq
+				if (fromSpec != null && definitions.containsKey(node.getName().toString())) {
 					// check if def in translated B definitions
 					if (translator.getSpecAnalyser().getBDefinitions().contains((OpDefNode) fromSpec)) {
 						// replace body of dummy definition with body of the real definition

@@ -122,4 +122,14 @@ public class ModuleAndExpressionTest {
 			+ "===============";
 		compareExprIncludingModel("t2 = TRUE", "t2 = TRUE", module);
 	}
+
+	@Test
+	public void testModuleExtendsSequences() throws Exception {
+		String module = "---- MODULE Testing ----\n"
+			+ "EXTENDS Naturals, Sequences \n"
+			+ "CONSTANTS k \n"
+			+ "ASSUME k = 4 \n"
+			+ "===============";
+		compareExprIncludingModel("k + 1", "k + 1", module);
+	}
 }
