@@ -547,6 +547,8 @@ public class BAstCreator {
 			case NumeralKind:
 			case DecimalKind:
 				throw new RuntimeException("Expected a predicate " + exprNode);
+			case AtNodeKind: // @
+				return new AEqualPredicate(visitExprNodeExpression(exprNode), new ABooleanTrueExpression());
 			default:
 				throw new NotImplementedException(exprNode.getClass().toString());
 		}

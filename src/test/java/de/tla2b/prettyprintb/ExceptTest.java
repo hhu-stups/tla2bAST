@@ -287,4 +287,18 @@ public class ExceptTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testBooleanAt() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS k \n"
+			+ "ASSUME k = [a |-> TRUE] /\\ [k EXCEPT !.a = ~@] # k \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "CONSTANTS k \n"
+			+ "PROPERTIES k : struct(a : BOOL) & (k = rec(a : TRUE) & rec(a : bool(not(k'a = TRUE))) /= k) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
