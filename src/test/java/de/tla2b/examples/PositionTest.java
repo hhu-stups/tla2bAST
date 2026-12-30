@@ -63,4 +63,9 @@ public class PositionTest {
 	public void testDefinitionOfInstance() throws Exception {
 		assertProbFileContains("predicate_definition(p4(2,5,1,17),'Small'");
 	}
+
+	@Test
+	public void testDifferentFilesInConjunction() throws Exception {
+		assertProbFileContains("less(p4(2,8,13,17),identifier(p3(4,24,24),x)");
+	}
 }

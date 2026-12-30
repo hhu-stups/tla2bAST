@@ -1872,6 +1872,15 @@ public class BAstCreator {
 		return positionedNode;
 	}
 
+	// ASTBuilder clones the predicates, but the clones have no file number (see nodeFileNumbers)
+	public static PPredicate createConjunction(List<PPredicate> predicates) {
+		return predicates.stream().reduce(AConjunctPredicate::new).get();
+	}
+
+	private static PPredicate createDisjunction(List<PPredicate> predicates) {
+		return predicates.stream().reduce(ADisjunctPredicate::new).get();
+	}
+
 	private <T extends PositionedNode> T addMissingPosition(T positionedNode, SemanticNode semanticNode) {
 		return positionedNode.getStartPos() == null ? createPositionedNode(positionedNode, semanticNode) : positionedNode;
 	}

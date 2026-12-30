@@ -155,7 +155,7 @@ public class BOperation {
 				bASTCreator.createIdentifierFromNode(param), bASTCreator.visitExprOrOpArgNodeExpression(arg))));
 		return callerVariables.isEmpty() ? predicates : Collections.singletonList(new AExistsPredicate(
 				callerVariables.stream().map(bASTCreator::createIdentifierFromNode).collect(Collectors.toList()),
-				ASTBuilder.createConjunction(predicates)));
+				BAstCreator.createConjunction(predicates)));
 	}
 
 	private AOperation createBOperation(BAstCreator bASTCreator, Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments) {
@@ -189,10 +189,10 @@ public class BOperation {
 				rhsAssignment.add(nextName.clone());
 			}
 			whereList.addAll(createBeforeAfterPredicates(bASTCreator));
-			operationBody = new AAnySubstitution(anyParams, ASTBuilder.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment));
+			operationBody = new AAnySubstitution(anyParams, BAstCreator.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment));
 		} else if (!whereList.isEmpty() || beforeAfterPredicates.stream().anyMatch(e -> !isUnchanged(e))) { // SELECT P THEN A END
 			whereList.addAll(createBeforeAfterPredicates(bASTCreator));
-			operationBody = new ASelectSubstitution(ASTBuilder.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment), new ArrayList<>(), null);
+			operationBody = new ASelectSubstitution(BAstCreator.createConjunction(whereList), createAssignSubstitution(lhsAssignment, rhsAssignment), new ArrayList<>(), null);
 		} else { // BEGIN A END
 			operationBody = createAssignSubstitution(lhsAssignment, rhsAssignment);
 		}
