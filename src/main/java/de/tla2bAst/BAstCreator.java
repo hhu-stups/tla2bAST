@@ -520,7 +520,7 @@ public class BAstCreator {
 	public PPredicate visitExprNodePredicate(ExprNode exprNode) {
 		switch (exprNode.getKind()) {
 			case OpApplKind:
-				return visitOpApplNodePredicate((OpApplNode) exprNode);
+				return addMissingPosition(visitOpApplNodePredicate((OpApplNode) exprNode), exprNode);
 			case LetInKind:
 				return visitExprNodePredicate(((LetInNode) exprNode).getBody());
 			case NumeralKind:
@@ -534,7 +534,7 @@ public class BAstCreator {
 	private PExpression visitExprNodeExpression(ExprNode exprNode) {
 		switch (exprNode.getKind()) {
 			case OpApplKind:
-				return visitOpApplNodeExpression((OpApplNode) exprNode);
+				return addMissingPosition(visitOpApplNodeExpression((OpApplNode) exprNode), exprNode);
 			case NumeralKind: {
 				NumeralNode node = (NumeralNode) exprNode;
 				String number = String.valueOf(node.useVal() ? node.val() : node.bigVal());
@@ -1819,6 +1819,10 @@ public class BAstCreator {
 		}
 		nodeFileNumbers.assignIdentifiers(id+1, (Node) positionedNode);
 		return positionedNode;
+	}
+
+	private <T extends PositionedNode> T addMissingPosition(T positionedNode, SemanticNode semanticNode) {
+		return positionedNode.getStartPos() == null ? createPositionedNode(positionedNode, semanticNode) : positionedNode;
 	}
 
 	public Start getStartNode() {
