@@ -69,7 +69,7 @@ public class ExpressionTranslator {
 		this.tlaExpression = tlaExpression;
 		this.translator = translator;
 		// the expression can use definitions of the module and thus needs their types
-		this.typeTable = new TypeTable(translator.getTypeTable());
+		this.typeTable = TypeTable.copyOf(translator.getTypeTable());
 		ModuleNode moduleContext = translator.getSpecAnalyser().getModuleNode(); // NOT this.moduleNode !
 		// this is the module in whose context the expression is to be evaluated
 		this.namingMap.putAll(TlaUtils.getDeclarationsMap(moduleContext.getVariableDecls()));

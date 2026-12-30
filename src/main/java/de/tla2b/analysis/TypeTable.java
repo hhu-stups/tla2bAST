@@ -6,30 +6,41 @@ import java.util.Map;
 import de.tla2b.types.AbstractHasFollowers;
 import de.tla2b.types.TLAType;
 
+import tla2sany.semantic.OpApplNode;
 import tla2sany.semantic.SemanticNode;
 
 /**
  * The types of the nodes of the semantic tree. They are inferred by the {@link TypeChecker}.
+ * <p>
+ * Definitions are polymorphic. So there is a separate table for each call of a definition with parameters. It contains
+ * the types of the nodes in the body of the definition for this call.
  */
 public class TypeTable {
 
+	private final TypeTable caller; // null for the types of the module
 	private final Map<SemanticNode, Entry> entries = new IdentityHashMap<>();
+	private final Map<OpApplNode, TypeTable> calls = new IdentityHashMap<>();
+
+	private TypeTable(TypeTable caller) {
+		this.caller = caller;
+	}
 
 	public TypeTable() {
+		this(null);
 	}
 
 	/**
 	 * Creates a copy: new types in the copy do not change the original table.
 	 */
-	public TypeTable(TypeTable other) {
+	public static TypeTable copyOf(TypeTable other) {
+		TypeTable copy = new TypeTable();
 		other.entries.forEach((node, entry) -> {
-			getEntry(node).type = copy(entry.type);
-			getEntry(node).temporaryType = copy(entry.temporaryType);
+			if (entry.type != null) {
+				copy.setType(node, entry.type.cloneTLAType());
+			}
 		});
-	}
-
-	private static TLAType copy(TLAType type) {
-		return type == null ? null : type.cloneTLAType();
+		copy.calls.putAll(other.calls);
+		return copy;
 	}
 
 	private Entry getEntry(SemanticNode node) {
@@ -38,20 +49,35 @@ public class TypeTable {
 
 	public TLAType getType(SemanticNode node) {
 		Entry entry = entries.get(node);
-		return entry == null ? null : entry.type;
+		if (entry != null) {
+			return entry.type;
+		}
+		return caller == null ? null : caller.getType(node);
 	}
 
 	public void setType(SemanticNode node, TLAType type) {
 		getEntry(node).type = type;
 	}
 
-	TLAType getTemporaryType(SemanticNode node) {
-		Entry entry = entries.get(node);
-		return entry == null ? null : entry.temporaryType;
+	/**
+	 * Creates the table for a call in the body of the current definition (or in the module).
+	 */
+	TypeTable addCall(OpApplNode call) {
+		TypeTable table = new TypeTable(this);
+		calls.put(call, table);
+		return table;
 	}
 
-	void setTemporaryType(SemanticNode node, TLAType type) {
-		getEntry(node).temporaryType = type;
+	/**
+	 * @return the types for the body of the called definition
+	 */
+	public TypeTable getCall(OpApplNode call) {
+		TypeTable table = calls.get(call);
+		if (table != null) {
+			return table;
+		}
+		// definitions without parameters have no own table
+		return caller == null ? this : caller.getCall(call);
 	}
 
 	/**
@@ -63,22 +89,13 @@ public class TypeTable {
 
 	public static final class Entry {
 		private TLAType type;
-		private TLAType temporaryType; // see TypeChecker
 
 		public void update(TLAType oldType, TLAType newType) {
 			if (type == oldType) {
 				type = newType;
-				follow(newType);
-			}
-			if (temporaryType == oldType) {
-				temporaryType = newType;
-				follow(newType);
-			}
-		}
-
-		private void follow(TLAType newType) {
-			if (newType instanceof AbstractHasFollowers) {
-				((AbstractHasFollowers) newType).addFollower(this);
+				if (newType instanceof AbstractHasFollowers) {
+					((AbstractHasFollowers) newType).addFollower(this);
+				}
 			}
 		}
 	}

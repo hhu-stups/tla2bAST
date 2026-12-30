@@ -50,11 +50,10 @@ import static tlc2.tool.ToolGlobals.*;
  * The types are stored in the {@link TypeTable}.
  * <p>
  * Definitions are polymorphic: at each call, the body is checked again with the types of the arguments.
- * These temporary types are stored separately to keep the general types of the definition.
+ * These types are stored separately for each call, see {@link TypeTable#getCall(OpApplNode)}.
  */
 public class TypeChecker {
 
-	private boolean useTemporaryTypes = false; // while checking the body of a called definition
 
 	private List<ExprNode> inits;
 	private ExprNode nextExpr;
@@ -65,6 +64,7 @@ public class TypeChecker {
 	private final List<WeakReference<IDefaultableType>> possibleUnfinishedTypes = new ArrayList<>();
 
 	private final TypeTable typeTable;
+	private TypeTable currentTypes; // the types of the current definition call or typeTable
 	private final ModuleNode moduleNode;
 	private List<OpDeclNode> bConstList;
 	private final SpecAnalyser specAnalyser;
@@ -78,6 +78,7 @@ public class TypeChecker {
 	 */
 	public TypeChecker(ModuleNode moduleNode, ConfigfileEvaluator conEval, SpecAnalyser specAnalyser, TypeTable typeTable) {
 		this.typeTable = typeTable;
+		this.currentTypes = typeTable;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
 		if (conEval != null) {
@@ -96,6 +97,7 @@ public class TypeChecker {
 	 */
 	public TypeChecker(ModuleNode moduleNode, SpecAnalyser specAnalyser, TypeTable typeTable) {
 		this.typeTable = typeTable;
+		this.currentTypes = typeTable;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
 		OpDefNode[] defs = moduleNode.getOpDefs();
@@ -319,12 +321,12 @@ public class TypeChecker {
 
 				TLAType opType = typeTable.getType(def);
 				if (opType == null) {
-					boolean oldUseTemporaryTypes = useTemporaryTypes;
-					useTemporaryTypes = false;
+					TypeTable callerTypes = currentTypes;
+					currentTypes = typeTable;
 					try {
 						visitOpDefNode(def);
 					} finally {
-						useTemporaryTypes = oldUseTemporaryTypes;
+						currentTypes = callerTypes;
 					}
 					opType = typeTable.getType(def);
 				}
@@ -337,6 +339,7 @@ public class TypeChecker {
 
 				// set param types
 				assert params.length == args.length;
+				TypeTable callTypes = generic ? currentTypes.addCall(n) : null;
 				for (int i = 0; i < args.length; i++) {
 					FormalParamNode param = params[i];
 					ExprOrOpArgNode arg = args[i];
@@ -348,24 +351,18 @@ public class TypeChecker {
 
 					// unify both types,
 					// set types of the arguments of the definition call to the parameters for reevaluation the def body
-					boolean oldUseTemporaryTypes = useTemporaryTypes;
-					useTemporaryTypes = true;
-					try {
-						setLocalType(param, pType);
-					} finally {
-						useTemporaryTypes = oldUseTemporaryTypes;
-					}
+					callTypes.setType(param, pType);
 				}
 
 				TLAType found;
 				if (generic) {
 					// evaluate the body of the definition again
-					boolean oldUseTemporaryTypes = useTemporaryTypes;
-					useTemporaryTypes = true;
+					TypeTable callerTypes = currentTypes;
+					currentTypes = callTypes;
 					try {
 						found = visitExprNode(def.getBody(), expected);
 					} finally {
-						useTemporaryTypes = oldUseTemporaryTypes;
+						currentTypes = callerTypes;
 					}
 				} else {
 					found = expected;
@@ -1034,7 +1031,7 @@ public class TypeChecker {
 	private void setLocalTypeAndFollowers(SemanticNode node, TLAType type) {
 		setLocalType(node, type);
 		if (type instanceof AbstractHasFollowers) {
-			typeTable.addFollower(node, (AbstractHasFollowers) type);
+			getTypeTable(node).addFollower(node, (AbstractHasFollowers) type);
 		}
 	}
 
@@ -1042,19 +1039,15 @@ public class TypeChecker {
 		if (type instanceof IDefaultableType) {
 			this.possibleUnfinishedTypes.add(new WeakReference<>((IDefaultableType) type));
 		}
-		if (isTemporary(node)) {
-			typeTable.setTemporaryType(node, type);
-		} else {
-			typeTable.setType(node, type);
-		}
+		getTypeTable(node).setType(node, type);
 	}
 
 	private TLAType getLocalType(SemanticNode node) {
-		return isTemporary(node) ? typeTable.getTemporaryType(node) : typeTable.getType(node);
+		return getTypeTable(node).getType(node);
 	}
 
-	private boolean isTemporary(SemanticNode node) {
-		return useTemporaryTypes && !hasGlobalTyping(node);
+	private TypeTable getTypeTable(SemanticNode node) {
+		return hasGlobalTyping(node) ? typeTable : currentTypes;
 	}
 
 	private static TLAType unify(TLAType toUnify, TLAType expected, String opMsg, SemanticNode n) throws TypeErrorException {
