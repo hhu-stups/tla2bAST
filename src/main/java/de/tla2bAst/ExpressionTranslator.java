@@ -50,7 +50,7 @@ public class ExpressionTranslator {
 	private ModuleNode moduleNode;
 	private String expr;
 	private Translator translator;
-	private final TypeTable typeTable = new TypeTable();
+	private final TypeTable typeTable;
 
 	/**
 	 * @deprecated Internal use only. Use {@link #translate(String)} instead.
@@ -58,6 +58,7 @@ public class ExpressionTranslator {
 	@Deprecated
 	public ExpressionTranslator(String tlaExpression) {
 		this.tlaExpression = tlaExpression;
+		this.typeTable = new TypeTable();
 	}
 
 	/**
@@ -67,6 +68,8 @@ public class ExpressionTranslator {
 	public ExpressionTranslator(String tlaExpression, Translator translator) {
 		this.tlaExpression = tlaExpression;
 		this.translator = translator;
+		// the expression can use definitions of the module and thus needs their types
+		this.typeTable = new TypeTable(translator.getTypeTable());
 		ModuleNode moduleContext = translator.getSpecAnalyser().getModuleNode(); // NOT this.moduleNode !
 		// this is the module in whose context the expression is to be evaluated
 		this.namingMap.putAll(TlaUtils.getDeclarationsMap(moduleContext.getVariableDecls()));
@@ -460,7 +463,7 @@ public class ExpressionTranslator {
 			// replace all decl nodes by the known decl from the real module
 			// nCtx.addSymbolToContext(node.getName(), fromSpec);
 			// set the type of the declaration in the dummy module (CONSTANTS/VARIABLES section)
-			typeTable.setType(node, translator.getTypeTable().getType(fromSpec));
+			typeTable.setType(node, typeTable.getType(fromSpec));
 		}
 	}
 

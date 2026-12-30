@@ -3,9 +3,7 @@ package de.tla2b.types;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.tla2b.analysis.TypeChecker;
-
-import tla2sany.semantic.SemanticNode;
+import de.tla2b.analysis.TypeTable;
 
 public abstract class AbstractHasFollowers extends TLAType {
 
@@ -42,8 +40,8 @@ public abstract class AbstractHasFollowers extends TLAType {
 		// avoid concurrent modification:
 		new ArrayList<>(followers).forEach(follower -> {
 			//this.removeFollower(follower);
-			if (follower instanceof SemanticNode) {
-				TypeChecker.updateTypeAndFollowers((SemanticNode) follower, this, newType);
+			if (follower instanceof TypeTable.Entry) {
+				((TypeTable.Entry) follower).update(this, newType);
 			} else if (follower instanceof SetType) {
 				((SetType) follower).update(this, newType);
 			} else if (follower instanceof TupleType) {

@@ -47,14 +47,13 @@ import static tlc2.tool.ToolGlobals.*;
 
 /**
  * Infers the types of all constants, variables, parameters and expressions by unification.
- * The types are stored at the nodes of the semantic tree, see {@link TypeTable}.
+ * The types are stored in the {@link TypeTable}.
  * <p>
  * Definitions are polymorphic: at each call, the body is checked again with the types of the arguments.
- * These types are stored separately ({@link #TEMP_TYPE_ID}) to keep the general types of the definition.
+ * These temporary types are stored separately to keep the general types of the definition.
  */
 public class TypeChecker {
 
-	private static final int TEMP_TYPE_ID = 6;
 	private boolean useTemporaryTypes = false; // while checking the body of a called definition
 
 	private List<ExprNode> inits;
@@ -1035,42 +1034,23 @@ public class TypeChecker {
 	private void setLocalTypeAndFollowers(SemanticNode node, TLAType type) {
 		setLocalType(node, type);
 		if (type instanceof AbstractHasFollowers) {
-			((AbstractHasFollowers) type).addFollower(node);
+			typeTable.addFollower(node, (AbstractHasFollowers) type);
 		}
-	}
-
-	public static void updateTypeAndFollowers(SemanticNode node, TLAType oldType, TLAType newType) {
-		if (getType(node, TYPE_ID) == oldType) {
-			setType(node, newType, TYPE_ID);
-			if (newType instanceof AbstractHasFollowers) {
-				((AbstractHasFollowers) newType).addFollower(node);
-			}
-		}
-		if (getType(node, TEMP_TYPE_ID) == oldType) {
-			setType(node, newType, TEMP_TYPE_ID);
-			if (newType instanceof AbstractHasFollowers) {
-				((AbstractHasFollowers) newType).addFollower(node);
-			}
-		}
-	}
-
-	private static void setType(SemanticNode node, TLAType type, int paramId) {
-		node.setToolObject(paramId, type);
 	}
 
 	private void setLocalType(SemanticNode node, TLAType type) {
 		if (type instanceof IDefaultableType) {
 			this.possibleUnfinishedTypes.add(new WeakReference<>((IDefaultableType) type));
 		}
-		setType(node, type, isTemporary(node) ? TEMP_TYPE_ID : TYPE_ID);
-	}
-
-	private static TLAType getType(SemanticNode node, int paramId) {
-		return (TLAType) node.getToolObject(paramId);
+		if (isTemporary(node)) {
+			typeTable.setTemporaryType(node, type);
+		} else {
+			typeTable.setType(node, type);
+		}
 	}
 
 	private TLAType getLocalType(SemanticNode node) {
-		return getType(node, isTemporary(node) ? TEMP_TYPE_ID : TYPE_ID);
+		return isTemporary(node) ? typeTable.getTemporaryType(node) : typeTable.getType(node);
 	}
 
 	private boolean isTemporary(SemanticNode node) {

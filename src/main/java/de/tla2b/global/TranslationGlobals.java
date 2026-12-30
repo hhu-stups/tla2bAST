@@ -13,7 +13,6 @@ public interface TranslationGlobals {
 
 	int USED = FrontEnd.getToolId();
 
-	int TYPE_ID = 5;
 	int EXCEPT_BASE = 6;
 	int PRINT_DEFINITION = 11;
 	int LET_PARAMS_ID = 13;

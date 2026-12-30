@@ -215,7 +215,7 @@ public class Translator {
 	 * <li>{@link ModuleOverrider}: applies the overrides of the config file, e.g. {@code Op <- MyOp} (optional)</li>
 	 * <li>{@link SpecAnalyser}: finds Init, Next and the invariants, splits Next into operations
 	 *     and collects the definitions that are needed</li>
-	 * <li>{@link TypeChecker}: infers the types and stores them at the nodes of the semantic tree</li>
+	 * <li>{@link TypeChecker}: infers the types and stores them in the {@link TypeTable}</li>
 	 * <li>{@link BAstCreator}: creates the B machine</li>
 	 * </ol>
 	 */
