@@ -184,10 +184,14 @@ public final class TupleOrFunction extends AbstractHasFollowers implements IDefa
 	}
 
 	@Override
-	public TLAType setToDefault() {
+	public TLAType setToDefault() throws UnificationException {
 		List<TLAType> types = typesAsContiguousList();
 		if (allTypesComparableStrict(types)) {
-			FunctionType func = new FunctionType(IntType.getInstance(), types.isEmpty() ? new UntypedType() : types.get(0));
+			TLAType range = new UntypedType();
+			for (TLAType type : types) { // e.g. merges the enumerated sets of different model values
+				range = range.unify(type);
+			}
+			FunctionType func = new FunctionType(IntType.getInstance(), range);
 			this.setFollowersTo(func);
 			return func;
 		}

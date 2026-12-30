@@ -172,4 +172,18 @@ public class TupleTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testSequenceOfModelValues() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS a, b \n"
+			+ "ASSUME <<a,b>>[1] = a \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "SETS ENUM1 = {a, b} \n"
+			+ "PROPERTIES [a,b](1) = a \n"
+			+ "END";
+		compare(expected, module, "CONSTANTS a = a b = b");
+	}
 }
