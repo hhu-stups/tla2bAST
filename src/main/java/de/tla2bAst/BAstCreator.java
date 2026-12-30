@@ -205,7 +205,7 @@ public class BAstCreator {
 		List<OpDefNode> bDefs = new ArrayList<>();
 		for (OpDefNode def : moduleNode.getOpDefs()) {
 			if (specAnalyser.getBDefinitions().contains(def)) {
-				if (conEval != null && conEval.getConstantOverrides().containsValue(def)) {
+				if (isConstantOverride(def)) {
 					DebugUtils.printVeryVerboseMsg("Not creating B DEFINITION (in Override Table) " + def.getName() + " " + def);
 					continue;
 				}
@@ -392,6 +392,9 @@ public class BAstCreator {
 			for (Entry<OpDeclNode, OpDefNode> entry : conEval.getConstantOverrides().entrySet()) {
 				OpDeclNode con = entry.getKey();
 				OpDefNode def = entry.getValue(); // generated def
+				if (!isConstantOverride(def)) {
+					continue;
+				}
 				try {
 					OpApplNode opApplNode = (OpApplNode) def.getBody();
 					if (opApplNode.getKind() == UserDefinedOpKind) {
@@ -689,7 +692,8 @@ public class BAstCreator {
 	}
 
 	private boolean isConstantOverride(OpDefNode def) {
-		return conEval != null && conEval.getConstantOverrides().containsValue(def);
+		// a constant with parameters is no B constant, its calls are replaced by calls of the definition (see ModuleOverrider)
+		return conEval != null && def.getArity() == 0 && conEval.getConstantOverrides().containsValue(def);
 	}
 
 	/**

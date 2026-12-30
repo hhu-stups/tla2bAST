@@ -27,7 +27,7 @@ public class BMacroHandler extends AbstractASTVisitor {
 		ModuleNode moduleNode = specAnalyser.getModuleNode();
 		List<OpDefNode> bDefs = Arrays.stream(moduleNode.getOpDefs())
 				.filter(def -> specAnalyser.getUsedDefinitions().contains(def))
-				.filter(def -> conEval == null || !conEval.getConstantOverrides().containsValue(def))
+				.filter(def -> conEval == null || def.getArity() > 0 || !conEval.getConstantOverrides().containsValue(def))
 				.collect(Collectors.toList());
 		for (OpDefNode opDefNode : bDefs) {
 			visitDefinition(opDefNode);

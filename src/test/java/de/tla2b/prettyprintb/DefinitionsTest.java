@@ -51,4 +51,20 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testOverriddenConstantWithParameter() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "CONSTANTS F(_) \n"
+			+ "MyF(n) == n+1 \n"
+			+ "ASSUME F(2) = 3 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS MyF(n) == n+1 \n"
+			+ "PROPERTIES MyF(2) = 3 \n"
+			+ "END";
+		compare(expected, module, "CONSTANTS F <- MyF");
+	}
 }
