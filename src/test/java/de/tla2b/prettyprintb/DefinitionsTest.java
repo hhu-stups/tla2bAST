@@ -67,4 +67,41 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module, "CONSTANTS F <- MyF");
 	}
+
+	@Test
+	public void testOperationNameWithDots() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "VARIABLES x \n"
+			+ "a ... b == x' = a+b \n"
+			+ "dotdotdot(a,b) == x' = a*b \n"
+			+ "Init == x = 1 \n"
+			+ "Next == (x ... 1) \\/ dotdotdot(x,2) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "VARIABLES x\n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x:(x = 1) \n"
+			+ "OPERATIONS \n"
+			+ " `dot dot dot`(a,b) = SELECT a = x & b = 1 THEN x := a+b END; \n"
+			+ " dotdotdot(a,b) = SELECT a = x & b = 2 THEN x := a*b END \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testOperatorNameWithDots() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "a ... b == a = b \n"
+			+ "dotdotdot(a,b) == a /= b \n"
+			+ "ASSUME 1 ... 1 /\\ dotdotdot(1,2) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS `dot dot dot`(a,b) == a = b; dotdotdot(a,b) == a /= b \n"
+			+ "PROPERTIES `dot dot dot`(1,1) & dotdotdot(1,2) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

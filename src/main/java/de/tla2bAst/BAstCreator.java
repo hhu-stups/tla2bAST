@@ -777,7 +777,15 @@ public class BAstCreator {
 	}
 
 	private String getName(SymbolNode def) {
-		return def.getName().toString();
+		return replaceDots(def.getName().toString());
+	}
+
+	/**
+	 * A dot is not allowed in B identifiers, even if they are quoted: ... is translated to dot dot dot.
+	 * The spaces avoid name clashes with a definition called dotdotdot.
+	 */
+	public static String replaceDots(String name) {
+		return name.replace(".", "dot ").trim();
 	}
 
 	private PExpression visitUserdefinedOpExpression(OpApplNode n) {

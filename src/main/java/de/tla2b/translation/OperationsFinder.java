@@ -9,6 +9,7 @@ import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.global.BBuiltIns;
 import de.tla2b.global.BBuiltInOPs;
 import de.tla2b.util.DebugUtils;
+import de.tla2bAst.BAstCreator;
 
 import tla2sany.semantic.*;
 
@@ -73,7 +74,7 @@ public class OperationsFinder extends AbstractASTVisitor {
 			return;
 		}
 
-		currentName = def.getName().toString();
+		currentName = BAstCreator.replaceDots(def.getName().toString());
 		int oldNumberOfCallerQuans = numberOfCallerQuans;
 		numberOfCallerQuans = exists.size();
 		definitionCalls.add(n);
