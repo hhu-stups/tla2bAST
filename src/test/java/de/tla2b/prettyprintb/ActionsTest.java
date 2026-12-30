@@ -364,7 +364,6 @@ public class ActionsTest {
 	}
 
 	@Test
-	@Ignore("not implemented yet, one operation in the disjunction is ignored")
 	public void testOperationsWithSameName() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"
 				+ "EXTENDS Naturals \n"
@@ -380,7 +379,7 @@ public class ActionsTest {
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION x:(x = 1) \n"
 				+ "OPERATIONS \n"
-				+ " Op(y) = SELECT y : {2,3} THEN x := y END \n"
+				+ " Op(y) = CHOICE SELECT y = 2 THEN x := y END OR SELECT y = 3 THEN x := y END END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -487,6 +486,26 @@ public class ActionsTest {
 				+ "INITIALISATION x:(x = 1) \n"
 				+ "OPERATIONS \n"
 				+ " Inner = ANY x_n WHERE x_n = x+1 & x_n : INTEGER THEN x := x_n END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testDifferentActionsWithSameName() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Next == (LET Op == x' = 2 IN Op) \\/ (LET Op == x' = 3 IN Op) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x\n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Op = BEGIN x := 2 END; \n"
+				+ " Op_2 = BEGIN x := 3 END \n"
 				+ "END";
 		compare(expected, module);
 	}

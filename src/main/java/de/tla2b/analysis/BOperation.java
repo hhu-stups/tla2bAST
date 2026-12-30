@@ -38,6 +38,8 @@ public class BOperation {
 	private final List<OpApplNode> definitionCalls;
 	private final int numberOfCallerQuans;
 	private final boolean hasDefinitionParams;
+	private final List<BOperation> furtherUses = new ArrayList<>();
+	// the same action with other arguments, e.g. Act(1) \/ Act(2)
 
 	/**
 	 * @param numberOfCallerQuans number of the first quantifiers in existQuans which are outside of the innermost definition call
@@ -90,7 +92,30 @@ public class BOperation {
 		}
 	}
 
+	/**
+	 * @return false if it is a different action or if the operations have different parameters
+	 */
+	public boolean addFurtherUse(BOperation use) {
+		return node == use.node && hasDefinitionParams && use.hasDefinitionParams && furtherUses.add(use);
+	}
+
+	/**
+	 * If there are further uses of this action, the operation is a choice between all uses.
+	 */
 	public AOperation getBOperation(BAstCreator bASTCreator) {
+		AOperation operation = translateUse(bASTCreator);
+		if (!furtherUses.isEmpty()) {
+			List<PSubstitution> choices = new ArrayList<>();
+			choices.add(operation.getOperationBody());
+			for (BOperation use : furtherUses) {
+				choices.add(new AChoiceOrSubstitution(use.translateUse(bASTCreator).getOperationBody()));
+			}
+			operation.setOperationBody(new AChoiceSubstitution(choices));
+		}
+		return operation;
+	}
+
+	private AOperation translateUse(BAstCreator bASTCreator) {
 		bASTCreator.setUnchangedVariablesNames(this.getUnchangedVariables());
 		Map<FormalParamNode, BAstCreator.ParamSubstitution> arguments = BAstCreator.createSubstitutionEnvironment(definitionCalls);
 		bASTCreator.setParamSubstitutions(arguments);
@@ -310,11 +335,15 @@ public class BOperation {
 	}
 
 	public List<OpApplNode> getExistQuans() {
-		return new ArrayList<>(existQuans);
+		List<OpApplNode> result = new ArrayList<>(existQuans);
+		furtherUses.forEach(use -> result.addAll(use.existQuans));
+		return result;
 	}
 
 	public List<OpApplNode> getDefinitionCalls() {
-		return new ArrayList<>(definitionCalls);
+		List<OpApplNode> result = new ArrayList<>(definitionCalls);
+		furtherUses.forEach(use -> result.addAll(use.definitionCalls));
+		return result;
 	}
 
 	public List<String> getOpParams() {

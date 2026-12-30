@@ -150,13 +150,19 @@ public class OperationsFinder extends AbstractASTVisitor {
 	}
 
 	private void addOperation(String name, OpApplNode node, List<OpApplNode> exists, SpecAnalyser specAnalyser) {
-		if (!generatedOperations.contains(name)) {
-			bOperations.add(new BOperation(name, node, exists, numberOfCallerQuans, new ArrayList<>(definitionCalls), specAnalyser));
-			generatedOperations.add(name);
-			return;
+		// different actions can have the same name, e.g. local definitions (LET), but B operations need unique names
+		String uniqueName = name;
+		for (int i = 2; generatedOperations.contains(uniqueName); i++) {
+			uniqueName = name + "_" + i;
 		}
-		DebugUtils.printMsg("Duplicate operation not translated: " + name);
-		// TODO: handle fixed parameters of an action definition, e.g. Act1(2) /\ Act1(2)
+		BOperation operation = new BOperation(uniqueName, node, exists, numberOfCallerQuans, new ArrayList<>(definitionCalls), specAnalyser);
+		for (BOperation other : bOperations) {
+			if (other.addFurtherUse(operation)) { // e.g. Act(1) \/ Act(2)
+				return;
+			}
+		}
+		bOperations.add(operation);
+		generatedOperations.add(uniqueName);
 	}
 
 	public List<BOperation> getBOperations() {
