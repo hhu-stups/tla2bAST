@@ -111,8 +111,8 @@ public class StructType extends AbstractHasFollowers {
 				} else {
 					add(fieldName, sType);
 				}
-				this.incompleteStruct = false;
 			}
+			this.incompleteStruct = this.incompleteStruct && otherStruct.incompleteStruct;
 			return this;
 		}
 		return this;
@@ -121,6 +121,8 @@ public class StructType extends AbstractHasFollowers {
 	@Override
 	public StructType cloneTLAType() {
 		StructType clone = new StructType();
+		clone.extensible = this.extensible;
+		clone.incompleteStruct = this.incompleteStruct;
 		this.types.forEach((field, type) -> clone.add(field, type.cloneTLAType()));
 		return clone;
 	}

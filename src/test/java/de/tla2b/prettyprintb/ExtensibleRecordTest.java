@@ -82,4 +82,22 @@ public class ExtensibleRecordTest {
 		compare(expected, module);
 	}
 
+
+	@Test
+	public void testRecordParameterIsNotExtensible() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "CONSTANTS k \n"
+			+ "GetX(r) == r.x \n"
+			+ "Sum(r) == r.x + r.y + r.z \n"
+			+ "ASSUME k = [x |-> 1, y |-> 2, z |-> 3] /\\ GetX(k) = 1 /\\ Sum(k) = 6 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS GetX(r) == r'x; Sum(r) == r'x + r'y + r'z \n"
+			+ "CONSTANTS k \n"
+			+ "PROPERTIES k : struct(x:INTEGER, y:INTEGER, z:INTEGER) & (k = rec(x:1, y:2, z:3) & GetX(k) = 1 & Sum(k) = 6) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
