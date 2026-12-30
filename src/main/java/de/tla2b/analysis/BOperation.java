@@ -184,7 +184,7 @@ public class BOperation {
 			for (OpDeclNode var : anyVariables) {
 				AIdentifierExpression nextName = ASTBuilder.createIdentifier(var.getName().toString() + "_n");
 				anyParams.add(nextName);
-				whereList.add(new AMemberPredicate(nextName.clone(), TypeChecker.getType(var).getBNode()));
+				whereList.add(new AMemberPredicate(nextName.clone(), bASTCreator.getTypeTable().getType(var).getBNode()));
 				lhsAssignment.add(bASTCreator.createIdentifierFromNode(var));
 				rhsAssignment.add(nextName.clone());
 			}

@@ -1,5 +1,6 @@
 package de.tla2b.util;
 
+import de.tla2b.analysis.TypeTable;
 import de.tla2b.exceptions.TLA2BException;
 import de.tla2b.global.TranslationGlobals;
 import de.tla2b.types.TLAType;
@@ -15,7 +16,7 @@ import java.util.Map;
 
 public class TestTypeChecker {
 
-	public final int toolId = 5;
+	private TypeTable typeTable;
 	private final Map<String, TLAType> constants = new HashMap<>();
 	private final Map<String, TLAType> variables = new HashMap<>();
 	private final Map<String, TLAType> definitionTypes = new HashMap<>();
@@ -26,6 +27,7 @@ public class TestTypeChecker {
 		Translator translator = new Translator(moduleString, configString);
 		translator.translate();
 		moduleNode = translator.getModuleNode();
+		typeTable = translator.getTypeTable();
 		init();
 	}
 
@@ -33,11 +35,12 @@ public class TestTypeChecker {
 		Translator translator = new Translator(moduleFileName);
 		translator.translate();
 		moduleNode = translator.getModuleNode();
+		typeTable = translator.getTypeTable();
 		init();
 	}
 
 	private TLAType getBType(SemanticNode node) {
-		return (TLAType) node.getToolObject(toolId);
+		return typeTable.getType(node);
 	}
 
 	private void init() {

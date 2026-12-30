@@ -26,6 +26,7 @@ import de.tla2b.analysis.PredicateVsExpression;
 import de.tla2b.analysis.RecursiveDefinition;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.analysis.TypeChecker;
+import de.tla2b.analysis.TypeTable;
 import de.tla2b.analysis.UsedExternalFunctions;
 import de.tla2b.config.ConfigfileEvaluator;
 import de.tla2b.config.TLCValueNode;
@@ -66,6 +67,7 @@ public class BAstCreator {
 	private List<PMachineClause> machineClauseList;
 	private ConfigfileEvaluator conEval;
 	private final SpecAnalyser specAnalyser;
+	private final TypeTable typeTable;
 	private final PredicateVsExpression predicateVsExpression;
 	private final BMacroHandler bMacroHandler;
 	private final RecursiveFunctionHandler recursiveFunctionHandler;
@@ -110,7 +112,8 @@ public class BAstCreator {
 	/**
 	 * Creates a B AST node for a TLA expression
 	 */
-	public BAstCreator(ModuleNode moduleNode, SpecAnalyser specAnalyser) {
+	public BAstCreator(ModuleNode moduleNode, SpecAnalyser specAnalyser, TypeTable typeTable) {
+		this.typeTable = typeTable;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
 		this.bDefinitions = new Definitions();
@@ -145,7 +148,8 @@ public class BAstCreator {
 		return false;
 	}
 
-	public BAstCreator(ModuleNode moduleNode, ConfigfileEvaluator conEval, SpecAnalyser specAnalyser) {
+	public BAstCreator(ModuleNode moduleNode, ConfigfileEvaluator conEval, SpecAnalyser specAnalyser, TypeTable typeTable) {
+		this.typeTable = typeTable;
 		this.conEval = conEval;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
@@ -188,7 +192,7 @@ public class BAstCreator {
 
 		List<EnumType> printed = new ArrayList<>();
 		for (OpDeclNode con : moduleNode.getConstantDecls()) {
-			TLAType type = TypeChecker.getType(con);
+			TLAType type = typeTable.getType(con);
 
 			EnumType e = null;
 			if (type instanceof SetType && ((SetType) type).getSubType() instanceof EnumType) {
@@ -337,7 +341,7 @@ public class BAstCreator {
 			for (OpDeclNode opDeclNode : bVariables) {
 				AIdentifierExpression id = createPositionedNode(createIdentifier(getName(opDeclNode)), opDeclNode);
 				list.add(id);
-				types.put(id, TypeChecker.getType(opDeclNode));
+				types.put(id, typeTable.getType(opDeclNode));
 			}
 			machineClauseList.add(new AVariablesMachineClause(list));
 		}
@@ -350,13 +354,13 @@ public class BAstCreator {
 			AIdentifierExpression id = createPositionedNode(createIdentifier(getName(recDef.getOpDefNode())),
 				recDef.getOpDefNode());
 			constantsList.add(id);
-			types.put(id, TypeChecker.getType(recDef.getOpDefNode()));
+			types.put(id, typeTable.getType(recDef.getOpDefNode()));
 		}
 
 		for (OpDefNode recFunc : specAnalyser.getRecursiveFunctions()) {
 			AIdentifierExpression id = new AIdentifierExpression(createTIdentifierLiteral(getName(recFunc)));
 			constantsList.add(id);
-			types.put(id, TypeChecker.getType(recFunc));
+			types.put(id, typeTable.getType(recFunc));
 		}
 
 		if (!constantsList.isEmpty()) {
@@ -371,7 +375,7 @@ public class BAstCreator {
 		for (OpDeclNode opDeclNode : bConstants) {
 			AIdentifierExpression id = createPositionedNode(createIdentifier(getName(opDeclNode)), opDeclNode);
 			constantsList.add(id);
-			types.put(id, TypeChecker.getType(opDeclNode));
+			types.put(id, typeTable.getType(opDeclNode));
 		}
 		if (!constantsList.isEmpty()) {
 			machineClauseList.add(new AConstantsMachineClause(constantsList));
@@ -398,7 +402,7 @@ public class BAstCreator {
 				}
 				propertiesList.add(equal);
 			} else {
-				propertiesList.add(new AMemberPredicate(createIdentifierFromNode(con), TypeChecker.getType(con).getBNode()));
+				propertiesList.add(new AMemberPredicate(createIdentifierFromNode(con), typeTable.getType(con).getBNode()));
 			}
 		}
 
@@ -464,7 +468,7 @@ public class BAstCreator {
 			for (FormalParamNode p : def.getParams()) {
 				paramList1.add(createIdentifierFromNode(p));
 				// paramList2.add(createIdentifierFromNode(p.getName().toString()));
-				typeList.add(new AEqualPredicate(createIdentifierFromNode(p), TypeChecker.getType(p).getBNode()));
+				typeList.add(new AEqualPredicate(createIdentifierFromNode(p), typeTable.getType(p).getBNode()));
 			}
 			ALambdaExpression lambda1 = new ALambdaExpression(
 					paramList1,
@@ -509,7 +513,7 @@ public class BAstCreator {
 	private void createInvariantClause() {
 		List<PPredicate> predList = new ArrayList<>();
 		for (OpDeclNode var : moduleNode.getVariableDecls()) {
-			predList.add(new AMemberPredicate(createIdentifierFromNode(var), TypeChecker.getType(var).getBNode()));
+			predList.add(new AMemberPredicate(createIdentifierFromNode(var), typeTable.getType(var).getBNode()));
 		}
 
 		for (OpDefNode def : specAnalyser.getInvariants()) {
@@ -572,7 +576,7 @@ public class BAstCreator {
 				// PExpression base = visitExprNodeExpression(at.getAtBase());
 				return evalAtNode(
 						new LinkedList<>(Arrays.asList(at.getAtModifier().getArgs())), // seq
-						TypeChecker.getType(at.getExceptRef()),
+						typeTable.getType(at.getExceptRef()),
 						((PExpression) at.getExceptComponentRef().getToolObject(TranslationGlobals.EXCEPT_BASE)).clone()
 				);
 			}
@@ -660,7 +664,7 @@ public class BAstCreator {
 						for (int j = 0; j < tuple.length; j++) {
 							FormalParamNode p = tuple[j];
 							sb.append(p.getName());
-							typeList.add(TypeChecker.getType(p));
+							typeList.add(typeTable.getType(p));
 							if (p == param) {
 								number = j + 1;
 							}
@@ -1396,7 +1400,7 @@ public class BAstCreator {
 						List<PPredicate> predList2 = new ArrayList<>();
 						for (SymbolNode p : externParams) {
 							shiftedParams.add(createIdentifierFromNode(p));
-							predList2.add(new AMemberPredicate(createIdentifierFromNode(p), TypeChecker.getType(p).getBNode()));
+							predList2.add(new AMemberPredicate(createIdentifierFromNode(p), typeTable.getType(p).getBNode()));
 						}
 						return new ALambdaExpression(shiftedParams, createConjunction(predList2), lambda);
 					}
@@ -1405,7 +1409,7 @@ public class BAstCreator {
 			}
 
 			case OPCODE_fa: { // f[1]
-				TLAType t = TypeChecker.getType(n.getArgs()[0]);
+				TLAType t = typeTable.getType(n.getArgs()[0]);
 				if (t instanceof TupleType && ((TupleType) t).getTypes().size() > 1) {
 					NumeralNode num = (NumeralNode) n.getArgs()[1];
 					int field = num.val();
@@ -1450,7 +1454,7 @@ public class BAstCreator {
 
 			case OPCODE_tup: { // $Tuple
 				List<PExpression> args = visitArgs(n);
-				if (TypeChecker.getType(n) instanceof TupleType) {
+				if (typeTable.getType(n) instanceof TupleType) {
 					return new ACoupleExpression(args);
 				} else {
 					if (args.isEmpty()) {
@@ -1471,7 +1475,7 @@ public class BAstCreator {
 			}
 
 			case OPCODE_sor: { // $SetOfRcds [L1 : e1, L2 : e2]
-				SetType pow = (SetType) TypeChecker.getType(n);
+				SetType pow = (SetType) typeTable.getType(n);
 				StructType struct = (StructType) pow.getSubType();
 				Map<String, PExpression> pairMap = new HashMap<>();
 				for (ExprOrOpArgNode arg : n.getArgs()) {
@@ -1493,7 +1497,7 @@ public class BAstCreator {
 			}
 
 			case OPCODE_rc: { // [h_1 |-> 1, h_2 |-> 2]
-				StructType struct = (StructType) TypeChecker.getType(n);
+				StructType struct = (StructType) typeTable.getType(n);
 				Map<String, PExpression> pairMap = new HashMap<>();
 				for (ExprOrOpArgNode arg : n.getArgs()) {
 					OpApplNode pair = (OpApplNode) arg;
@@ -1520,7 +1524,7 @@ public class BAstCreator {
 			}
 
 			case OPCODE_rs: { // $RcdSelect r.c
-				StructType struct = (StructType) TypeChecker.getType(n.getArgs()[0]);
+				StructType struct = (StructType) typeTable.getType(n.getArgs()[0]);
 				if (struct.isExtensible()) {
 					return new AFunctionExpression(new ARecordFieldExpression(
 							visitExprOrOpArgNodeExpression(n.getArgs()[0]),
@@ -1588,7 +1592,7 @@ public class BAstCreator {
 					OpApplNode first = (OpApplNode) pair.getArgs()[0]; // seq
 					pair.setToolObject(TranslationGlobals.EXCEPT_BASE, res.clone());
 					res = evalExceptValue(res.clone(), new LinkedList<>(Arrays.asList(first.getArgs())),
-							TypeChecker.getType(n), pair.getArgs()[1]);
+							typeTable.getType(n), pair.getArgs()[1]);
 				}
 				return res;
 			}
@@ -1892,6 +1896,10 @@ public class BAstCreator {
 	public IDefinitions getBDefinitions() {
 		// used for the recursive machine loader
 		return bDefinitions;
+	}
+
+	public TypeTable getTypeTable() {
+		return typeTable;
 	}
 
 	public Map<Node, TLAType> getTypes() {

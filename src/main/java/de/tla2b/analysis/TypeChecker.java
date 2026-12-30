@@ -47,7 +47,7 @@ import static tlc2.tool.ToolGlobals.*;
 
 /**
  * Infers the types of all constants, variables, parameters and expressions by unification.
- * The types are stored at the nodes of the semantic tree, see {@link #getType(SemanticNode)}.
+ * The types are stored at the nodes of the semantic tree, see {@link TypeTable}.
  * <p>
  * Definitions are polymorphic: at each call, the body is checked again with the types of the arguments.
  * These types are stored separately ({@link #TEMP_TYPE_ID}) to keep the general types of the definition.
@@ -65,6 +65,7 @@ public class TypeChecker {
 	private final List<SymbolNode> symbolNodeList = new ArrayList<>();
 	private final List<WeakReference<IDefaultableType>> possibleUnfinishedTypes = new ArrayList<>();
 
+	private final TypeTable typeTable;
 	private final ModuleNode moduleNode;
 	private List<OpDeclNode> bConstList;
 	private final SpecAnalyser specAnalyser;
@@ -76,7 +77,8 @@ public class TypeChecker {
 	/**
 	 * for module translation
 	 */
-	public TypeChecker(ModuleNode moduleNode, ConfigfileEvaluator conEval, SpecAnalyser specAnalyser) {
+	public TypeChecker(ModuleNode moduleNode, ConfigfileEvaluator conEval, SpecAnalyser specAnalyser, TypeTable typeTable) {
+		this.typeTable = typeTable;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
 		if (conEval != null) {
@@ -93,7 +95,8 @@ public class TypeChecker {
 	/**
 	 * for expression translation
 	 */
-	public TypeChecker(ModuleNode moduleNode, SpecAnalyser specAnalyser) {
+	public TypeChecker(ModuleNode moduleNode, SpecAnalyser specAnalyser, TypeTable typeTable) {
+		this.typeTable = typeTable;
 		this.moduleNode = moduleNode;
 		this.specAnalyser = specAnalyser;
 		OpDefNode[] defs = moduleNode.getOpDefs();
@@ -315,7 +318,7 @@ public class TypeChecker {
 
 				boolean generic = def.getParams().length != 0;
 
-				TLAType opType = getType(def);
+				TLAType opType = typeTable.getType(def);
 				if (opType == null) {
 					int prevParamId = paramId;
 					paramId = TYPE_ID;
@@ -324,7 +327,7 @@ public class TypeChecker {
 					} finally {
 						paramId = prevParamId;
 					}
-					opType = getType(def);
+					opType = typeTable.getType(def);
 				}
 				if (generic) {
 					opType = opType.cloneTLAType();
@@ -341,7 +344,7 @@ public class TypeChecker {
 
 					// clone the parameter type, because the parameter type is not
 					// set/changed at a definition call
-					TLAType pType = getType(param).cloneTLAType();
+					TLAType pType = typeTable.getType(param).cloneTLAType();
 					pType = visitExprOrOpArgNode(arg, pType);
 
 					// unify both types,
@@ -1066,10 +1069,6 @@ public class TypeChecker {
 		}
 	}
 
-	public static void setType(SemanticNode node, TLAType type) {
-		setType(node, type, TYPE_ID);
-	}
-
 	private static TLAType getType(SemanticNode node, int paramId) {
 		return (TLAType) node.getToolObject(paramId);
 	}
@@ -1079,10 +1078,6 @@ public class TypeChecker {
 			return getType(node, TYPE_ID);
 		}
 		return getType(node, paramId);
-	}
-
-	public static TLAType getType(SemanticNode node) {
-		return getType(node, TYPE_ID);
 	}
 
 	private static TLAType unify(TLAType toUnify, TLAType expected, String opMsg, SemanticNode n) throws TypeErrorException {

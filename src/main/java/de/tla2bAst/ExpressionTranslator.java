@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import de.be4.classicalb.core.parser.node.Start;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.analysis.TypeChecker;
+import de.tla2b.analysis.TypeTable;
 import de.tla2b.exceptions.ExpressionTranslationException;
 import de.tla2b.exceptions.NotImplementedException;
 import de.tla2b.exceptions.TLA2BException;
@@ -49,6 +50,7 @@ public class ExpressionTranslator {
 	private ModuleNode moduleNode;
 	private String expr;
 	private Translator translator;
+	private final TypeTable typeTable = new TypeTable();
 
 	/**
 	 * @deprecated Internal use only. Use {@link #translate(String)} instead.
@@ -175,8 +177,8 @@ public class ExpressionTranslator {
 	public Start translate() {
 		try {
 			SpecAnalyser specAnalyser = SpecAnalyser.createSpecAnalyserForTlaExpression(moduleNode);
-			new TypeChecker(moduleNode, specAnalyser).start();
-			return new BAstCreator(moduleNode, specAnalyser).getStartNode();
+			new TypeChecker(moduleNode, specAnalyser, typeTable).start();
+			return new BAstCreator(moduleNode, specAnalyser, typeTable).getStartNode();
 		} catch (TLA2BException e) {
 			String message = "****TypeError****\n" + e.getLocalizedMessage() + "\n" + expr + "\n";
 			throw new ExpressionTranslationException(message);
@@ -458,7 +460,7 @@ public class ExpressionTranslator {
 			// replace all decl nodes by the known decl from the real module
 			// nCtx.addSymbolToContext(node.getName(), fromSpec);
 			// set the type of the declaration in the dummy module (CONSTANTS/VARIABLES section)
-			TypeChecker.setType(node, TypeChecker.getType(fromSpec));
+			typeTable.setType(node, translator.getTypeTable().getType(fromSpec));
 		}
 	}
 

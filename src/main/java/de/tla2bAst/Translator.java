@@ -27,6 +27,7 @@ import de.tla2b.analysis.InstanceTransformation;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.analysis.SymbolSorter;
 import de.tla2b.analysis.TypeChecker;
+import de.tla2b.analysis.TypeTable;
 import de.tla2b.config.ConfigfileEvaluator;
 import de.tla2b.config.ModuleOverrider;
 import de.tla2b.exceptions.TLA2BException;
@@ -66,7 +67,7 @@ public class Translator {
 	private ModelConfig modelConfig;
 
 	private SpecAnalyser specAnalyser;
-	private TypeChecker typechecker;
+	private TypeTable typeTable;
 
 	public Translator(String moduleFileName) throws TLA2BFrontEndException {
 		this(new File(moduleFileName), null);
@@ -233,9 +234,9 @@ public class Translator {
 			specAnalyser = SpecAnalyser.createSpecAnalyser(moduleNode);
 		}
 		specAnalyser.start();
-		typechecker = new TypeChecker(moduleNode, conEval, specAnalyser);
-		typechecker.start();
-		bAstCreator = new BAstCreator(moduleNode, conEval, specAnalyser);
+		typeTable = new TypeTable();
+		new TypeChecker(moduleNode, conEval, specAnalyser, typeTable).start();
+		bAstCreator = new BAstCreator(moduleNode, conEval, specAnalyser, typeTable);
 
 		this.moduleFiles = bAstCreator.getFilesOrderedById().stream()
 				.map(file -> new File(parentPath, file + ".tla")).collect(Collectors.toList());
@@ -329,8 +330,8 @@ public class Translator {
 		return moduleNode;
 	}
 
-	protected TypeChecker getTypeChecker() {
-		return this.typechecker;
+	public TypeTable getTypeTable() {
+		return this.typeTable;
 	}
 
 	protected SpecAnalyser getSpecAnalyser() {
