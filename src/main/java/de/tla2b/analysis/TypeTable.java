@@ -23,9 +23,13 @@ public class TypeTable {
 	 */
 	public TypeTable(TypeTable other) {
 		other.entries.forEach((node, entry) -> {
-			getEntry(node).type = entry.type;
-			getEntry(node).temporaryType = entry.temporaryType;
+			getEntry(node).type = copy(entry.type);
+			getEntry(node).temporaryType = copy(entry.temporaryType);
 		});
+	}
+
+	private static TLAType copy(TLAType type) {
+		return type == null ? null : type.cloneTLAType();
 	}
 
 	private Entry getEntry(SemanticNode node) {

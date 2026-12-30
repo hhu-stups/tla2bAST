@@ -1,9 +1,11 @@
 package de.tla2b.expression;
 
 import de.tla2b.exceptions.ExpressionTranslationException;
+import de.tla2bAst.Translator;
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compareExprIncludingModel;
+import static org.junit.Assert.assertThrows;
 
 public class ModuleAndExpressionTest {
 
@@ -131,5 +133,18 @@ public class ModuleAndExpressionTest {
 			+ "ASSUME k = 4 \n"
 			+ "===============";
 		compareExprIncludingModel("k + 1", "k + 1", module);
+	}
+
+	@Test
+	public void testInvalidExpressionDoesNotChangeTypesOfModel() throws Exception {
+		String module = "---- MODULE Testing ----\n"
+			+ "VARIABLES r \n"
+			+ "Init == r = [a |-> 1] \n"
+			+ "Next == r' = r \n"
+			+ "===============";
+		Translator translator = new Translator(module, null);
+		translator.translate();
+		assertThrows(ExpressionTranslationException.class, () -> translator.translateExpressionIncludingModel("r.b"));
+		translator.translateExpressionIncludingModel("r.a"); // failed: type of r can not be inferred
 	}
 }
