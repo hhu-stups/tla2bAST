@@ -9,10 +9,8 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import de.be4.classicalb.core.parser.Definitions;
 import de.be4.classicalb.core.parser.IDefinitions;
@@ -23,34 +21,26 @@ import de.be4.classicalb.core.parser.util.PrettyPrinter;
 import de.hhu.stups.sablecc.patch.PositionedNode;
 import de.tla2b.analysis.BOperation;
 import de.tla2b.analysis.PredicateVsExpression;
-import de.tla2b.analysis.RecursiveDefinition;
 import de.tla2b.analysis.SpecAnalyser;
 import de.tla2b.analysis.TypeChecker;
 import de.tla2b.analysis.TypeTable;
 import de.tla2b.analysis.UsedExternalFunctions;
 import de.tla2b.config.ConfigfileEvaluator;
-import de.tla2b.config.TLCValueNode;
 import de.tla2b.exceptions.NotImplementedException;
 import de.tla2b.global.BBuiltInOPs;
 import de.tla2b.global.OperatorTypes;
 import de.tla2b.global.TranslationGlobals;
 import de.tla2b.translation.BMacroHandler;
 import de.tla2b.translation.RecursiveFunctionHandler;
-import de.tla2b.types.EnumType;
 import de.tla2b.types.FunctionType;
 import de.tla2b.types.SetType;
 import de.tla2b.types.StructType;
 import de.tla2b.types.TLAType;
 import de.tla2b.types.TupleType;
-import de.tla2b.util.DebugUtils;
 
 import tla2sany.semantic.*;
 
 import tlc2.tool.BuiltInOPs;
-import tlc2.value.ValueConstants;
-import tlc2.value.impl.SetEnumValue;
-import tlc2.value.impl.StringValue;
-import tlc2.value.impl.Value;
 
 import static de.be4.classicalb.core.parser.util.ASTBuilder.*;
 import static de.tla2b.global.BBuiltIns.*;
@@ -58,20 +48,17 @@ import static tla2sany.semantic.ASTConstants.*;
 import static tlc2.tool.ToolGlobals.*;
 
 /**
- * Creates the B machine from the semantic tree of SANY: one method createXClause for each clause of the machine,
- * visitXPredicate and visitXExpression for formulas. The types must already be known, see {@link TypeChecker}.
+ * Creates the B AST from the semantic tree of SANY: visitXPredicate and visitXExpression translate the formulas.
+ * The clauses of the machine are created by {@link MachineCreator}. The types must already be known, see {@link TypeChecker}.
  */
 public class BAstCreator {
 
-	private List<PMachineClause> machineClauseList;
 	private ConfigfileEvaluator conEval;
 	private final SpecAnalyser specAnalyser;
 	private TypeTable typeTable; // the types of the current definition
 	private final PredicateVsExpression predicateVsExpression;
 	private final BMacroHandler bMacroHandler;
 	private final RecursiveFunctionHandler recursiveFunctionHandler;
-
-	private List<OpDeclNode> bConstants;
 
 	private final ModuleNode moduleNode;
 
@@ -162,382 +149,7 @@ public class BAstCreator {
 		Set<String> operationNames = specAnalyser.getBOperations().stream().map(BOperation::getName).collect(Collectors.toSet());
 		this.moduleOpDefs.removeIf(def -> operationNames.contains(getName(def)) && !isConstantOverride(def));
 
-		if (conEval != null) {
-			this.bConstants = conEval.getbConstantList();
-		} else {
-			this.bConstants = Arrays.asList(moduleNode.getConstantDecls());
-		}
-
-		machineClauseList = new ArrayList<>();
-
-		createSetsClause();
-		createDefinitionClause();
-		createAbstractConstantsClause();
-		createConstantsClause();
-		createPropertyClause();
-		createVariableClause();
-		createInvariantClause();
-		createInitClause();
-		createOperationsClause();
-
-		start = new Start(new AAbstractMachineParseUnit(new AMachineMachineVariant(),
-				new AMachineHeader(createTIdentifierLiteral(getName(moduleNode)), new LinkedList<>()),
-				machineClauseList), new EOF());
-	}
-
-	private void createSetsClause() {
-		if (conEval == null || conEval.getEnumerationSet() == null || conEval.getEnumerationSet().isEmpty())
-			return;
-
-		List<EnumType> printed = new ArrayList<>();
-		for (OpDeclNode con : moduleNode.getConstantDecls()) {
-			TLAType type = typeTable.getType(con);
-
-			EnumType e = null;
-			if (type instanceof SetType && ((SetType) type).getSubType() instanceof EnumType) {
-				e = (EnumType) ((SetType) type).getSubType();
-			} else if (type instanceof EnumType) {
-				e = (EnumType) type;
-			}
-
-			if (e != null && !printed.contains(e)) {
-				printed.add(e);
-			}
-		}
-
-		List<PSet> sets = new ArrayList<>();
-		for (int i = 0; i < printed.size(); i++) {
-			EnumType enumType = printed.get(i);
-			enumType.id = i + 1;
-			List<PExpression> elements = enumType.getValues().stream()
-					.map(ASTBuilder::createIdentifier)
-					.collect(Collectors.toList());
-			sets.add(new AEnumeratedSetSet(((AIdentifierExpression) enumType.getBNode()).getIdentifier(), elements));
-		}
-
-		machineClauseList.add(new ASetsMachineClause(sets));
-	}
-
-	private void createDefinitionClause() {
-		List<OpDefNode> bDefs = new ArrayList<>();
-		for (OpDefNode def : moduleNode.getOpDefs()) {
-			if (specAnalyser.getBDefinitions().contains(def) && moduleOpDefs.contains(def)) {
-				if (isConstantOverride(def)) {
-					DebugUtils.printVeryVerboseMsg("Not creating B DEFINITION (in Override Table) " + def.getName() + " " + def);
-					continue;
-				}
-				if (def.getOriginallyDefinedInModuleNode().getName().toString().equals("MC")
-						&& !specAnalyser.getUsedDefinitions().contains(def)) {
-					// don't skip MC definitions if they are used
-					// TODO: check if this is correct (see invariant check for MC below)
-					DebugUtils.printDebugMsg("Skipping MC definition: " + def.getName());
-					continue;
-				}
-				//debugUtils.printVeryVerboseMsg("Creating B DEFINITION " + def.getName() + " " + def);
-
-				bDefs.add(def);
-			} else {
-				DebugUtils.printVeryVerboseMsg("Not creating unused B DEFINITION for " + def.getName() + " " + def);
-			}
-		}
-
-		List<PDefinition> defs = bDefinitions.getDefinitionNames().stream()
-				.map(bDefinitions::getDefinition).collect(Collectors.toList()); // add external functions
-		TypeTable moduleTypes = typeTable;
-		for (OpDefNode opDefNode : bDefs) {
-			typeTable = moduleTypes.getDefinition(opDefNode);
-			List<PExpression> params = Arrays.stream(opDefNode.getParams())
-				.map(this::createIdentifierFromNode)
-				.collect(Collectors.toList());
-			PDefinition definition;
-			if (predicateVsExpression.getDefinitionType(opDefNode) == PredicateVsExpression.DefinitionType.PREDICATE) {
-				PPredicate pred = null;
-				// special predicate definitions
-
-				if (pred == null) {
-					pred = visitExprNodePredicate(opDefNode.getBody());
-					DebugUtils.printVeryVerboseMsg("Creating Predicate DEFINITION " + getName(opDefNode));
-				} else {
-					DebugUtils.printVeryVerboseMsg("Creating Predicate DEFINITION " + getName(opDefNode) + " (optimized)");
-				}
-				definition = new APredicateDefinitionDefinition(
-					new TDefLiteralPredicate(getName(opDefNode)),
-					params,
-					pred
-				);
-			} else {
-				PExpression expr = null;
-
-				// special expression definitions
-				if (opDefNode.isStandardModule()) {
-					List<PExpression> paramAccess = Arrays.stream(opDefNode.getParams())
-						.map(this::createIdentifierFromNodeWithoutPos)
-						.collect(Collectors.toList());
-					switch (getName(opDefNode)) {
-						case ":>": {
-							expr = createPositionedNode(createSetOfPExpression(createNestedCouple(Arrays.asList(paramAccess.get(0), paramAccess.get(1)))), opDefNode.getBody());
-							break;
-						}
-						case "@@": {
-							expr = createPositionedNode(new AOverwriteExpression(paramAccess.get(1), paramAccess.get(0)), opDefNode.getBody());
-							break;
-						}
-					}
-				}
-
-				if (expr == null) {
-					expr = visitExprNodeExpression(opDefNode.getBody());
-					DebugUtils.printVeryVerboseMsg("Creating Expression DEFINITION " + getName(opDefNode));
-				} else {
-					DebugUtils.printVeryVerboseMsg("Creating Expression DEFINITION " + getName(opDefNode) + " (optimized)");
-				}
-				definition = new AExpressionDefinitionDefinition(
-					new TIdentifierLiteral(getName(opDefNode)),
-					params,
-					expr
-				);
-			}
-			PDefinition def = createPositionedNode(definition, opDefNode.getSource());
-			bDefinitions.addDefinition(def);
-			defs.add(def);
-		}
-		typeTable = moduleTypes;
-
-		if (!defs.isEmpty()) {
-			machineClauseList.add(new ADefinitionsMachineClause(defs));
-		}
-	}
-
-	private void createOperationsClause() {
-		List<BOperation> bOperations = specAnalyser.getBOperations();
-		if (bOperations == null || bOperations.isEmpty()) {
-			return;
-		}
-
-		List<POperation> opList = new ArrayList<>();
-		for (BOperation op : bOperations) {
-			opList.add(createPositionedNode(op.getBOperation(this), op.getNode()));
-		}
-
-		machineClauseList.add(new AOperationsMachineClause(opList));
-	}
-
-	private void createInitClause() {
-		OpDeclNode[] vars = moduleNode.getVariableDecls();
-		if (vars.length == 0)
-			return;
-		List<PExpression> varList = Arrays.stream(vars).map(this::createIdentifierFromNode).collect(Collectors.toList());
-		List<PPredicate> predList = specAnalyser.getInits().stream().map(this::visitExprNodePredicate).collect(Collectors.toList());
-		if (predList.isEmpty()) {
-			throw new IllegalStateException("Could not find a definition of Init.");
-		}
-		machineClauseList.add(new AInitialisationMachineClause(
-				new ABecomesSuchSubstitution(varList,createConjunction(predList))
-		));
-	}
-
-	private void createVariableClause() {
-		List<OpDeclNode> bVariables = Arrays.asList(moduleNode.getVariableDecls());
-		if (!bVariables.isEmpty()) {
-			List<PExpression> list = new ArrayList<>();
-			for (OpDeclNode opDeclNode : bVariables) {
-				AIdentifierExpression id = createPositionedNode(createIdentifier(getName(opDeclNode)), opDeclNode);
-				list.add(id);
-				types.put(id, typeTable.getType(opDeclNode));
-			}
-			machineClauseList.add(new AVariablesMachineClause(list));
-		}
-	}
-
-	private void createAbstractConstantsClause() {
-		List<PExpression> constantsList = new ArrayList<>();
-
-		for (RecursiveDefinition recDef : specAnalyser.getRecursiveDefinitions()) {
-			AIdentifierExpression id = createPositionedNode(createIdentifier(getName(recDef.getOpDefNode())),
-				recDef.getOpDefNode());
-			constantsList.add(id);
-			types.put(id, typeTable.getType(recDef.getOpDefNode()));
-		}
-
-		for (OpDefNode recFunc : specAnalyser.getRecursiveFunctions()) {
-			AIdentifierExpression id = new AIdentifierExpression(createTIdentifierLiteral(getName(recFunc)));
-			constantsList.add(id);
-			types.put(id, typeTable.getType(recFunc));
-		}
-
-		if (!constantsList.isEmpty()) {
-			machineClauseList.add(new AAbstractConstantsMachineClause(constantsList));
-		}
-	}
-
-	private void createConstantsClause() {
-		List<OpDeclNode> bConstants = conEval != null ? conEval.getbConstantList() : Arrays.asList(moduleNode.getConstantDecls());
-
-		List<PExpression> constantsList = new ArrayList<>();
-		for (OpDeclNode opDeclNode : bConstants) {
-			AIdentifierExpression id = createPositionedNode(createIdentifier(getName(opDeclNode)), opDeclNode);
-			constantsList.add(id);
-			types.put(id, typeTable.getType(opDeclNode));
-		}
-		if (!constantsList.isEmpty()) {
-			machineClauseList.add(new AConstantsMachineClause(constantsList));
-		}
-	}
-
-	private void createPropertyClause() {
-		List<PPredicate> propertiesList = new ArrayList<>();
-		propertiesList.addAll(evalRecursiveDefinitions());
-		propertiesList.addAll(evalRecursiveFunctions());
-		for (OpDeclNode con : bConstants) {
-			if (conEval != null && conEval.getConstantAssignments().containsKey(con) && bConstants.contains(con)) {
-				TLCValueNode v = conEval.getConstantAssignments().get(con);
-				TLAType t = v.getType();
-
-				AEqualPredicate equal = new AEqualPredicate();
-				equal.setLeft(createIdentifierFromNode(con));
-				if (t instanceof SetType && ((SetType) t).getSubType() instanceof EnumType
-						&& ((SetEnumValue) v.getValue()).elems.size() == ((EnumType) ((SetType) t).getSubType()).modelvalues.size()) {
-					// isEnum = true
-					equal.setRight(createIdentifier(((SetType) t).getSubType().toString()));
-				} else {
-					equal.setRight(createTLCValue(v.getValue()));
-				}
-				propertiesList.add(equal);
-			} else {
-				propertiesList.add(new AMemberPredicate(createIdentifierFromNode(con), typeTable.getType(con).getBNode()));
-			}
-		}
-
-		if (conEval != null) {
-			for (Entry<OpDeclNode, OpDefNode> entry : conEval.getConstantOverrides().entrySet()) {
-				OpDeclNode con = entry.getKey();
-				OpDefNode def = entry.getValue(); // generated def
-				if (!isConstantOverride(def)) {
-					continue;
-				}
-				try {
-					OpApplNode opApplNode = (OpApplNode) def.getBody();
-					if (opApplNode.getKind() == UserDefinedOpKind) {
-						def = (OpDefNode) opApplNode.getOperator();
-					}
-				} catch (ClassCastException e) {
-					// ignore
-				}
-				propertiesList.add(new AEqualPredicate(createIdentifierFromNode(con), visitExprNodeExpression(def.getBody())));
-			}
-		}
-
-		AssumeNode[] assumes = moduleNode.getAssumptions();
-		List<PPredicate> assertionList = new ArrayList<>();
-		for (AssumeNode assumeNode : assumes) {
-			ThmOrAssumpDefNode def = assumeNode.getDef();
-			if (def != null) {
-				assertionList.add(new ALabelPredicate(
-						new TPragmaIdOrString(def.getName().toString()),
-						createPositionedNode(visitAssumeNode(assumeNode), assumeNode)));
-			} else {
-				propertiesList.add(visitAssumeNode(assumeNode));
-			}
-		}
-		if (!propertiesList.isEmpty()) {
-			machineClauseList.add(new APropertiesMachineClause(createConjunction(propertiesList)));
-		}
-		if (!assertionList.isEmpty()) {
-			machineClauseList.add(new AAssertionsMachineClause(assertionList));
-		}
-	}
-
-	private List<PPredicate> evalRecursiveFunctions() {
-		List<PPredicate> propertiesList = new ArrayList<>();
-		for (OpDefNode def : specAnalyser.getRecursiveFunctions()) {
-			propertiesList.add(new AEqualPredicate(createIdentifierFromNode(def),
-					visitExprNodeExpression(def.getBody())));
-		}
-		return propertiesList;
-	}
-
-	private List<PPredicate> evalRecursiveDefinitions() {
-		// TODO: review this method
-		List<PPredicate> propertiesList = new ArrayList<>();
-
-		for (RecursiveDefinition recDef : specAnalyser.getRecursiveDefinitions()) {
-			OpDefNode def = recDef.getOpDefNode();
-			// TLAType t = getType(def);
-			// OpApplNode ifThenElse = recDef.getIfThenElse();
-			List<PExpression> paramList1 = new ArrayList<>();
-			List<PPredicate> typeList = new ArrayList<>();
-			// ArrayList<PExpression> paramList2 = new ArrayList<PExpression>();
-			for (FormalParamNode p : def.getParams()) {
-				paramList1.add(createIdentifierFromNode(p));
-				// paramList2.add(createIdentifierFromNode(p.getName().toString()));
-				typeList.add(new AEqualPredicate(createIdentifierFromNode(p), typeTable.getType(p).getBNode()));
-			}
-			ALambdaExpression lambda1 = new ALambdaExpression(
-					paramList1,
-					createConjunction(typeList),
-					visitExprNodeExpression(def.getBody())
-			);
-			// lambda1.setPredicate(visitExprOrOpArgNodePredicate(ifThenElse.getArgs()[0]));
-			// lambda1.setExpression(visitExprOrOpArgNodeExpression(ifThenElse.getArgs()[1]));
-
-			// ALambdaExpression lambda2 = new ALambdaExpression();
-			// lambda2.setIdentifiers(paramList2);
-			// ANegationPredicate not = new
-			// ANegationPredicate(visitExprOrOpArgNodePredicate(ifThenElse.getArgs()[0]));
-			// lambda2.setPredicate(not);
-			// lambda2.setExpression(visitExprOrOpArgNodeExpression(ifThenElse.getArgs()[2]));
-			// AUnionExpression union = new AUnionExpression(lambda1, lambda2);
-
-			propertiesList.add(new AEqualPredicate(createIdentifierFromNode(def), lambda1));
-		}
-
-		return propertiesList;
-	}
-
-	private PExpression createTLCValue(Value tlcValue) {
-		switch (tlcValue.getKind()) {
-			case ValueConstants.INTVALUE:
-				return createIntegerExpression(tlcValue.toString());
-			case ValueConstants.REALVALUE:
-				return createRealExpression(tlcValue.toString());
-			case ValueConstants.SETENUMVALUE:
-				return new ASetExtensionExpression(Arrays.stream(((SetEnumValue) tlcValue).elems.toArray())
-						.map(this::createTLCValue).collect(Collectors.toList()));
-			case ValueConstants.MODELVALUE:
-				return createIdentifier(tlcValue.toString());
-			case ValueConstants.STRINGVALUE:
-				return createStringExpression(((StringValue) tlcValue).getVal().toString());
-			default:
-				throw new NotImplementedException("TLC value in configuration file: " + tlcValue.getClass());
-		}
-	}
-
-	private void createInvariantClause() {
-		List<PPredicate> predList = new ArrayList<>();
-		for (OpDeclNode var : moduleNode.getVariableDecls()) {
-			predList.add(new AMemberPredicate(createIdentifierFromNode(var), typeTable.getType(var).getBNode()));
-		}
-
-		for (OpDefNode def : specAnalyser.getInvariants()) {
-			if (def.getOriginallyDefinedInModuleNode().getName().toString().equals("MC")) {
-				predList.add(visitExprNodePredicate(def.getBody()));
-			} else {
-				if (predicateVsExpression.getDefinitionType(def) == PredicateVsExpression.DefinitionType.PREDICATE) {
-					predList.add(new ADefinitionPredicate(new TDefLiteralPredicate(getName(def)), new LinkedList<>()));
-				} else {
-					ADefinitionExpression defExpr = new ADefinitionExpression(new TIdentifierLiteral(getName(def)), new LinkedList<>());
-					predList.add(new AEqualPredicate(defExpr, new ABooleanTrueExpression()));
-				}
-			}
-		}
-
-		if (!predList.isEmpty()) {
-			machineClauseList.add(new AInvariantMachineClause(createConjunction(predList)));
-		}
-	}
-
-	private PPredicate visitAssumeNode(AssumeNode assumeNode) {
-		return visitExprNodePredicate(assumeNode.getAssume());
+		start = new MachineCreator(this, moduleNode, conEval, specAnalyser, predicateVsExpression, types).createMachine();
 	}
 
 	public PPredicate visitExprNodePredicate(ExprNode exprNode) {
@@ -556,7 +168,7 @@ public class BAstCreator {
 		}
 	}
 
-	private PExpression visitExprNodeExpression(ExprNode exprNode) {
+	PExpression visitExprNodeExpression(ExprNode exprNode) {
 		switch (exprNode.getKind()) {
 			case OpApplKind:
 				return addMissingPosition(visitOpApplNodeExpression((OpApplNode) exprNode), exprNode);
@@ -714,6 +326,13 @@ public class BAstCreator {
 	}
 
 	/**
+	 * @return false if the calls of the definition are inlined
+	 */
+	boolean isBDefinition(OpDefNode def) {
+		return moduleOpDefs.contains(def);
+	}
+
+	/**
 	 * @return true if the B definition can not be used for this call, because it was created for arguments of other types
 	 */
 	private boolean hasDifferentTypes(OpApplNode call) {
@@ -741,7 +360,7 @@ public class BAstCreator {
 		}
 	}
 
-	private boolean isConstantOverride(OpDefNode def) {
+	boolean isConstantOverride(OpDefNode def) {
 		// a constant with parameters is no B constant, its calls are replaced by calls of the definition (see ModuleOverrider)
 		return conEval != null && def.getArity() == 0 && conEval.getConstantOverrides().containsValue(def);
 	}
@@ -817,7 +436,7 @@ public class BAstCreator {
 		this.operationNames = operationNames;
 	}
 
-	private String getName(SymbolNode def) {
+	String getName(SymbolNode def) {
 		return replaceDots(def.getName().toString());
 	}
 
