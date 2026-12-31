@@ -196,8 +196,8 @@ public class ConfigfileEvaluator {
 					operatorModelvalues.add(def);
 				}
 			} else {
-				// every constant or operator in the configuration file must appear in the TLA+ module
-				throw new ConfigFileErrorException("Module does not contain the symbol: " + symbolName);
+				// TLC ignores it, too
+				DebugUtils.printMsg("Ignoring unknown symbol in the configuration file: " + symbolName);
 			}
 		}
 	}

@@ -31,6 +31,15 @@ public class ConfigTest {
 		assertEquals("INTEGER", t.getConstantType("k2"));
 	}
 
+	@Test
+	public void testUnknownSymbolIsIgnored() throws TLA2BException {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS k \n" + "=================================";
+		final String config = "CONSTANTS k = 1 \n unknown = unknown";
+		TestTypeChecker t = TestUtil.typeCheckString(module, config);
+		assertEquals("INTEGER", t.getConstantType("k"));
+	}
+
 	// TODO DefOverriding
 
 }
