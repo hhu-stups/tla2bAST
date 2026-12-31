@@ -1,6 +1,5 @@
 package de.tla2b.prettyprintb;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compare;
@@ -114,7 +113,6 @@ public class FunctionTest {
 	 * recursive Function
 	 */
 
-	@Ignore
 	@Test
 	public void testRecursiveFunction() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"
@@ -125,11 +123,10 @@ public class FunctionTest {
 			+ "=================================";
 
 		final String expected = "MACHINE Testing\n"
-			+ "CONSTANTS k,k2,k3\n"
-			+ "PROPERTIES k : POW(INTEGER*INTEGER) & k2 : INTEGER & k3 : INTEGER \n"
-			+ " & k = fact & fact(k2) = k3 \n"
-			+ "DEFINITIONS IF_THEN_ELSE(P, a, b) == (%t_.(t_=TRUE & P = TRUE | a )\\/%t_.(t_=TRUE & not(P= TRUE) | b ))(TRUE); \n"
-			+ "fact == %n.(n : {1, 2}| IF_THEN_ELSE(bool(n = 0), 1, n + fact(n - 1))) \n"
+			+ "ABSTRACT_CONSTANTS fact\n"
+			+ "CONSTANTS k, k2, k3\n"
+			+ "PROPERTIES fact = %(n).(n : {1, 2} | IF n = 0 THEN 1 ELSE n + fact(n - 1) END)\n"
+			+ " & k : INTEGER +-> INTEGER & k2 : INTEGER & k3 : INTEGER & (k = fact & fact(k2) = k3) \n"
 			+ "END";
 		compare(expected, module);
 	}

@@ -1,6 +1,5 @@
 package de.tla2b.examples;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.runModule;
@@ -55,10 +54,8 @@ public class InstanceTest {
 		runModule(file);
 	}
 
-	@Ignore
 	@Test
 	public void testSimpleTwoInstanced() throws Exception {
-		// TODO: implement in Typechecker
 		String file = "src/test/resources/examples/instance/twoInstanced/first.tla";
 		runModule(file);
 	}

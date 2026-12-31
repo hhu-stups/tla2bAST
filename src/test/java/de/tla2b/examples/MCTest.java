@@ -56,7 +56,6 @@ public class MCTest {
 	}
 
 
-	@Ignore
 	@Test
 	public void testCarTalkPuzzle() throws Exception {
 		String file = "src/test/resources/MCTests/CarTalkPuzzle/MC.tla";

@@ -2,4 +2,5 @@
 EXTENDS Naturals
 CONSTANTS c2
 INSTANCE second WITH c1 <- c2
+ASSUME val = 3
 =======================================================================

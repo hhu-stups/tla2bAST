@@ -1,6 +1,5 @@
 package de.tla2b.prettyprintb;
 
-import org.junit.Ignore;
 import org.junit.Test;
 import util.ToolIO;
 
@@ -47,7 +46,6 @@ public class RecordTest {
 	}
 
 
-	@Ignore
 	@Test
 	public void testRecordExpansion() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"
@@ -55,7 +53,7 @@ public class RecordTest {
 			+ "=================================";
 
 		final String expected = "MACHINE Testing\n"
-			+ "PROPERTIES rec(a : 2,b : \"\") = rec(a : 1,b : \"abc\") \n"
+			+ "PROPERTIES rec(a : {(TRUE, 2)}, b : {}) = rec(a : {(TRUE, 1)}, b : {(TRUE, \"abc\")}) \n"
 			+ "END";
 		compare(expected, module);
 	}

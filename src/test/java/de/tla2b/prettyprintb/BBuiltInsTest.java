@@ -1,9 +1,13 @@
 package de.tla2b.prettyprintb;
 
-import org.junit.Ignore;
+import de.tla2bAst.Translator;
+
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compare;
+import static de.tla2b.util.TestUtil.getAstStringofBMachineString;
+import static de.tla2b.util.TestUtil.getTreeAsString;
+import static org.junit.Assert.assertEquals;
 
 public class BBuiltInsTest {
 
@@ -18,30 +22,22 @@ public class BBuiltInsTest {
 		compare(expected, module);
 	}
 
-	@Ignore
-	@Test
-	public void testSetSummation() throws Exception {
-		final String module = "-------------- MODULE Testing ----------------\n"
-			+ "EXTENDS TLA2B\n"
-			+ "ASSUME SetSummation({1,2}) = 3\n"
-			+ "=================================";
-
-		final String expected = "MACHINE Testing\n"
-			+ "PROPERTIES SIGMA(t_).(t_ : {1,2}|t_) = 3 \n" + "END";
-		compare(expected, module);
+	// these modules are files, because they extend the module TLA2B
+	private static void compareStandardModule(String name, String expected) throws Exception {
+		Translator translator = new Translator("src/test/resources/prettyprint/standardModules/" + name + ".tla");
+		assertEquals(getAstStringofBMachineString(expected), getTreeAsString(translator.translate()));
 	}
 
-	@Ignore
+	@Test
+	public void testSetSummation() throws Exception {
+		compareStandardModule("SetSummation", "MACHINE SetSummation\n"
+			+ "PROPERTIES SIGMA(t_).(t_ : {1,2,3}|t_) = 6 \n" + "END");
+	}
+
 	@Test
 	public void testSetProduct() throws Exception {
-		final String module = "-------------- MODULE Testing ----------------\n"
-				+ "EXTENDS TLA2B\n"
-				+ "ASSUME SetProduct({1,2}) = 2\n"
-				+ "=================================";
-
-		final String expected = "MACHINE Testing\n"
-				+ "PROPERTIES PI(t_).(t_ : {1,2}|t_) = 2 \n" + "END";
-		compare(expected, module);
+		compareStandardModule("SetProduct", "MACHINE SetProduct\n"
+			+ "PROPERTIES PI(t_).(t_ : {1,2,3}|t_) = 6 \n" + "END");
 	}
 
 	@Test
