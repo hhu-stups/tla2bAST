@@ -721,6 +721,11 @@ public class TypeChecker {
 				return found;
 			}
 
+			case OPCODE_sa: // [A]_v
+			case OPCODE_aa: // <<A>>_v
+				visitExprOrOpArgNode(n.getArgs()[0], BoolType.getInstance());
+				return BoolType.getInstance().unify(expected);
+
 			case OPCODE_unchanged:
 				return BoolType.getInstance().unify(expected);
 

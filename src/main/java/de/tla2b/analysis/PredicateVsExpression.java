@@ -74,6 +74,8 @@ public class PredicateVsExpression {
 				case OPCODE_notin: // \notin
 				case OPCODE_subseteq: // \subseteq {1,2} <: {1,2,3}
 				case OPCODE_unchanged:
+				case OPCODE_sa: // [A]_v
+				case OPCODE_aa: // <<A>>_v
 					return DefinitionType.PREDICATE;
 
 				case OPCODE_ite: // IF THEN ELSE

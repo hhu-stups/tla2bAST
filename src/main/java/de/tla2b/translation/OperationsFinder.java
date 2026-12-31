@@ -1,7 +1,9 @@
 package de.tla2b.translation;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.tla2b.analysis.AbstractASTVisitor;
 import de.tla2b.analysis.BOperation;
@@ -37,6 +39,8 @@ public class OperationsFinder extends AbstractASTVisitor {
 	// number of quantifiers in exists which are outside of the innermost definition call
 	private final List<BOperation> bOperations;
 	private final List<String> generatedOperations = new ArrayList<>();
+	private final Map<OpApplNode, OpApplNode> unchangedNodes = new HashMap<>();
+	// UNCHANGED v for each [A]_v
 
 	public OperationsFinder(SpecAnalyser specAnalyser) {
 		this.specAnalyser = specAnalyser;
@@ -93,12 +97,16 @@ public class OperationsFinder extends AbstractASTVisitor {
 				if (n.getArgs().length == 1) {
 					visitExprOrOpArgNode(n.getArgs()[0]);
 				} else {
-					visitArgs(n);
+					visitDisjuncts(n.getArgs());
 				}
 				return;
 
 			case OPCODE_lor: // logical or: split action further
-				visitArgs(n);
+				visitDisjuncts(n.getArgs());
+				return;
+
+			case OPCODE_sa: // [A]_v is A \/ UNCHANGED v
+				visitDisjuncts(n.getArgs()[0], unchangedNodes.computeIfAbsent(n, OperationsFinder::createUnchanged));
 				return;
 
 			case OPCODE_be: { // BoundedExists
@@ -126,8 +134,7 @@ public class OperationsFinder extends AbstractASTVisitor {
 			case OPCODE_fa: // $FcnApply f[1] FIXME: how can FcnApply be an action?
 			case OPCODE_ite: // IF THEN ELSE
 			case OPCODE_case: // CASE p1 -> e1 [] p2 -> e2
-			// TODO case OPCODE_aa: // <<A>>_e
-			// TODO case OPCODE_sa: // [A]_e
+			case OPCODE_aa: // <<A>>_v
 				// no further decomposing: create a B operation
 				addOperation(currentName, n, exists, specAnalyser);
 				return;
@@ -141,14 +148,21 @@ public class OperationsFinder extends AbstractASTVisitor {
 		throw new RuntimeException(String.format("Expected an action at '%s':%n%s", opname, n.getLocation()));
 	}
 
-	private void visitArgs(OpApplNode n) {
+	private static OpApplNode createUnchanged(OpApplNode squareAct) {
+		ExprOrOpArgNode v = squareAct.getArgs()[1];
+		OpApplNode unchanged = new OpApplNode(UniqueString.uniqueStringOf("UNCHANGED"), new ExprOrOpArgNode[] {v}, v.getTreeNode(), null);
+		unchanged.level = 2; // action
+		return unchanged;
+	}
+
+	private void visitDisjuncts(ExprOrOpArgNode... disjuncts) {
 		String oldName = currentName;
 		List<OpApplNode> oldExists = new ArrayList<>(exists);
 
-		for (int i = 0; i < n.getArgs().length; i++) {
+		for (int i = 0; i < disjuncts.length; i++) {
 			exists = new ArrayList<>(oldExists);
 			currentName = oldName + i;
-			visitExprOrOpArgNode(n.getArgs()[i]);
+			visitExprOrOpArgNode(disjuncts[i]);
 		}
 	}
 

@@ -207,10 +207,8 @@ public class ActionsTest {
 		compare(expected, module);
 	}
 
-	@Ignore
 	@Test
 	public void testAngleAct() throws Exception {
-		// TODO: implement?
 		final String module = "-------------- MODULE Testing ----------------\n"
 				+ "EXTENDS Naturals \n"
 				+ "VARIABLES x \n"
@@ -225,15 +223,13 @@ public class ActionsTest {
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION  x:(x = 1) \n"
-				+ "OPERATIONS Next = ANY x_n WHERE x_n : INTEGER & (AngleActDef & x_n /= x) THEN x := x_n END \n"
+				+ "OPERATIONS Next = ANY x_n WHERE x_n : INTEGER & (AngleActDef & not(x_n = x)) THEN x := x_n END \n"
 				+ "END";
 		compare(expected, module);
 	}
 
-	@Ignore
 	@Test
 	public void testSquaredAct() throws Exception {
-		// TODO: do we need a translation for stuttering steps? => implement?
 		final String module = "-------------- MODULE Testing ----------------\n"
 				+ "EXTENDS Naturals \n"
 				+ "VARIABLES x \n"
@@ -244,11 +240,12 @@ public class ActionsTest {
 
 		// [SquaredAct]_x means: SquaredAct OR x'=x
 		final String expected = "MACHINE Testing\n"
-				+ "DEFINITIONS SquaredActDef == x_n = 1"
 				+ "VARIABLES x\n"
 				+ "INVARIANT x : INTEGER \n"
 				+ "INITIALISATION  x:(x = 1) \n"
-				+ "OPERATIONS Next = ANY x_n WHERE x_n : INTEGER & (SquaredActDef or x_n = x) THEN x := x_n END \n"
+				+ "OPERATIONS \n"
+				+ " SquaredActDef = ANY x_n WHERE x_n : INTEGER & x_n : 1..3 THEN x := x_n END; \n"
+				+ " Next1 = BEGIN skip END \n"
 				+ "END";
 		compare(expected, module);
 	}
@@ -567,6 +564,69 @@ public class ActionsTest {
 				+ "INITIALISATION x,y,z:(x = 1 & y = 1 & z = 1) \n"
 				+ "OPERATIONS \n"
 				+ " Next = ANY y_n, z_n WHERE y_n : INTEGER & z_n : INTEGER & ((y_n = y & z_n = z) or (y_n = 1 & z_n = 1)) THEN x,y,z := 2,y_n,z_n END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testSquaredActWithParameters() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x, y \n"
+				+ "vars == <<x, y>> \n"
+				+ "Init == x = 1 /\\ y = 1 \n"
+				+ "Set(v) == x' = v /\\ y' = v \n"
+				+ "Next == [\\E a \\in {1,2} : Set(a)]_vars \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "DEFINITIONS vars == [x, y] \n"
+				+ "VARIABLES x, y \n"
+				+ "INVARIANT x : INTEGER & y : INTEGER \n"
+				+ "INITIALISATION x,y:(x = 1 & y = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Set(v) = SELECT v : {1,2} THEN x,y := v,v END; \n"
+				+ " Next1 = BEGIN skip END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testSquaredActInCalledDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x \n"
+				+ "Init == x = 1 \n"
+				+ "Set(v) == [x' = v]_x \n"
+				+ "Next == Set(2) \\/ Set(3) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x \n"
+				+ "INVARIANT x : INTEGER \n"
+				+ "INITIALISATION x:(x = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Set0(v) = CHOICE SELECT v = 2 THEN x := v END OR SELECT v = 3 THEN x := v END END; \n"
+				+ " Set1(v) = CHOICE SELECT v = 2 THEN skip END OR SELECT v = 3 THEN skip END END \n"
+				+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testSquaredAndAngleActInConjunction() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x, y \n"
+				+ "Init == x = 1 /\\ y = 1 \n"
+				+ "Next == [x' = x+1]_x /\\ <<y' = 2>>_y /\\ x' = y \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x, y \n"
+				+ "INVARIANT x : INTEGER & y : INTEGER \n"
+				+ "INITIALISATION x,y:(x = 1 & y = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Next = ANY x_n, y_n WHERE x_n : INTEGER & y_n : INTEGER & (x_n = x+1 or x_n = x) & (y_n = 2 & not(y_n = y)) & x_n = y THEN x,y := x_n,y_n END \n"
 				+ "END";
 		compare(expected, module);
 	}

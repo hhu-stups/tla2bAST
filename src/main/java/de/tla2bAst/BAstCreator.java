@@ -892,6 +892,15 @@ public class BAstCreator {
 				returnNode = createUnchangedPredicate(n.getArgs()[0]);
 				break;
 
+			case OPCODE_sa: // [A]_v
+				returnNode = new ADisjunctPredicate(visitExprOrOpArgNodePredicate(n.getArgs()[0]), createUnchangedPredicate(n.getArgs()[1]));
+				break;
+
+			case OPCODE_aa: // <<A>>_v
+				returnNode = new AConjunctPredicate(visitExprOrOpArgNodePredicate(n.getArgs()[0]),
+						new ANegationPredicate(createUnchangedPredicate(n.getArgs()[1])));
+				break;
+
 			case OPCODE_ite: // IF THEN ELSE
 				// AIfPredicatePredicate is rewritten by the parser => failing tests
 				AImplicationPredicate impl1 = new AImplicationPredicate(

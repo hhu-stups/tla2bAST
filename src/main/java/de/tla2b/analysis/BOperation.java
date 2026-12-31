@@ -376,10 +376,17 @@ class PrimedVariablesFinder extends AbstractASTVisitor {
 	}
 
 	public void visitBuiltInNode(OpApplNode n) {
-		if (BuiltInOPs.getOpCode(n.getOperator().getName()) == OPCODE_prime && n.getArgs()[0] instanceof OpApplNode) {
+		int opcode = BuiltInOPs.getOpCode(n.getOperator().getName());
+		if (opcode == OPCODE_prime && n.getArgs()[0] instanceof OpApplNode) {
 			SymbolNode var = ((OpApplNode) n.getArgs()[0]).getOperator();
 			if (!all.add(var)) {
 				twiceUsedVariables.add(var);
+			}
+		} else if (opcode == OPCODE_sa || opcode == OPCODE_aa) { // [A]_v and <<A>>_v contain v'
+			for (OpDeclNode var : TlaUtils.getUnchangedVariables(n.getArgs()[1])) {
+				if (!all.add(var)) {
+					twiceUsedVariables.add(var);
+				}
 			}
 		}
 		super.visitBuiltInNode(n);
