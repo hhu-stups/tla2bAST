@@ -273,6 +273,7 @@ public class BOperation {
 	}
 
 	private void separateGuardsAndBeforeAfterPredicates(ExprOrOpArgNode node) {
+		node.levelCheck(1); // copied nodes (INSTANCE) and overridden operators have no level yet
 		if (node instanceof OpApplNode) {
 			OpApplNode opApplNode = (OpApplNode) node;
 			if (opApplNode.getOperator().getKind() == BuiltInKind) {
