@@ -13,14 +13,12 @@ public interface TranslationGlobals {
 
 	int USED = FrontEnd.getToolId();
 
-	int EXCEPT_BASE = 6;
 	int PRINT_DEFINITION = 11;
 	int LET_PARAMS_ID = 13;
 	int OVERRIDE_SUBSTITUTION_ID = 17;
 	int CONSTANT_OBJECT = 18;
 	int DEF_OBJECT = 19;
 	int NEW_NAME = 20;
-	int TUPLE = 30;
 
 	String CHOOSE = " CHOOSE(X) == \"a member of X\"; EXTERNAL_FUNCTION_CHOOSE(T) == (POW(T)-->T)";
 	String IF_THEN_ELSE = " IF_THEN_ELSE(P, a, b) == (%t_.(t_ = TRUE & P = TRUE | a )\\/%t_.(t_= TRUE & not(P= TRUE) | b ))(TRUE)";

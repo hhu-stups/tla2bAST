@@ -29,7 +29,6 @@ import de.tla2b.config.ConfigfileEvaluator;
 import de.tla2b.exceptions.NotImplementedException;
 import de.tla2b.global.BBuiltInOPs;
 import de.tla2b.global.OperatorTypes;
-import de.tla2b.global.TranslationGlobals;
 import de.tla2b.translation.BMacroHandler;
 import de.tla2b.translation.RecursiveFunctionHandler;
 import de.tla2b.types.FunctionType;
@@ -76,6 +75,10 @@ public class BAstCreator {
 	private final Map<TypeTable, Boolean> differentTypes = new HashMap<>();
 	// B names of parameters and quantified variables, if they are renamed in the current operation
 	private Map<FormalParamNode, String> operationNames = new HashMap<>();
+	// f for [f EXCEPT ![i] = @ + 1], needed for @
+	private final Map<OpApplNode, PExpression> exceptBases = new HashMap<>();
+	// quantified tuples of functions: a -> <<a, b>> for [<<a, b>> \in S |-> a]
+	private final Map<FormalParamNode, FormalParamNode[]> tuples = new HashMap<>();
 
 	/**
 	 * The argument of an inlined definition call together with the substitution environment of the caller.
@@ -193,7 +196,7 @@ public class BAstCreator {
 				return evalAtNode(
 						new LinkedList<>(Arrays.asList(at.getAtModifier().getArgs())), // seq
 						typeTable.getType(at.getExceptRef()),
-						((PExpression) at.getExceptComponentRef().getToolObject(TranslationGlobals.EXCEPT_BASE)).clone()
+						exceptBases.get(at.getExceptComponentRef()).clone()
 				);
 			}
 			case LetInKind:
@@ -266,7 +269,7 @@ public class BAstCreator {
 						return new AFunctionExpression(createIdentifierFromNode(param), params);
 					}
 				}
-				FormalParamNode[] tuple = (FormalParamNode[]) param.getToolObject(TranslationGlobals.TUPLE);
+				FormalParamNode[] tuple = tuples.get(param);
 				if (tuple != null) {
 					if (tuple.length == 1) {
 						return new AFunctionExpression(
@@ -1235,7 +1238,7 @@ public class BAstCreator {
 				for (int i = 1; i < n.getArgs().length; i++) {
 					OpApplNode pair = (OpApplNode) n.getArgs()[i];
 					OpApplNode first = (OpApplNode) pair.getArgs()[0]; // seq
-					pair.setToolObject(TranslationGlobals.EXCEPT_BASE, res.clone());
+					exceptBases.put(pair, res.clone());
 					res = evalExceptValue(res.clone(), new LinkedList<>(Arrays.asList(first.getArgs())),
 							typeTable.getType(n), pair.getArgs()[1]);
 				}
@@ -1448,14 +1451,14 @@ public class BAstCreator {
 			if (isTuple[i]) {
 				if (params[i].length == 1) { // one-tuple is handled as a sequence
 					FormalParamNode param = params[i][0];
-					param.setToolObject(TranslationGlobals.TUPLE, params[i]);
+					tuples.put(param, params[i]);
 					predList.add(new AMemberPredicate(createIdentifierFromNode(param), visitExprNodeExpression(in[i])));
 				} else if (i == 0) { // do not use prj1 & prj2 if it is the first tuple TODO: why?
 					predList.add(new AMemberPredicate(new ACoupleExpression(paramNodes), visitExprNodeExpression(in[i])));
 				} else { // '<<b,c>> \in {2} \X {3}' is translated to 'bc : {2} * {3}'
 					StringBuilder sb = new StringBuilder();
 					for (FormalParamNode param : params[i]) {
-						param.setToolObject(TranslationGlobals.TUPLE, params[i]);
+						tuples.put(param, params[i]);
 						sb.append(param.getName().toString());
 					}
 					predList.add(new AMemberPredicate(createIdentifier(sb.toString()), visitExprNodeExpression(in[i])));
