@@ -1,6 +1,5 @@
 package de.tla2b.prettyprintb;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import static de.tla2b.util.TestUtil.compare;
@@ -137,7 +136,6 @@ public class TupleTest {
 		compare(expected, module);
 	}
 
-	@Ignore
 	@Test
 	public void testAtTuple() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"

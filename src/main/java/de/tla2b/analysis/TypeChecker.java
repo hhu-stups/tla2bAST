@@ -252,7 +252,7 @@ public class TypeChecker {
 			case StringKind:
 				return unify(StringType.getInstance(), expected, ((StringNode) exprNode).getRep().toString(), exprNode);
 			case AtNodeKind: { // @
-				TLAType type = getLocalType((((AtNode) exprNode).getExceptComponentRef()).getArgs()[1]); // right side
+				TLAType type = getLocalType(((AtNode) exprNode).getExceptComponentRef());
 				return unifyAndSetLocalTypeWithFollowers(type, expected, "@", exprNode);
 			}
 			case LetInKind: {
@@ -782,8 +782,9 @@ public class TypeChecker {
 			OpApplNode pair = (OpApplNode) n.getArgs()[i];
 			// stored for @ node
 			UntypedType untyped = new UntypedType();
-			setLocalTypeAndFollowers(pair.getArgs()[1], untyped);
+			setLocalTypeAndFollowers(pair, untyped);
 			TLAType valueType = visitExprOrOpArgNode(pair.getArgs()[1], untyped); // right side
+			valueType = unify(valueType, getLocalType(pair), pair); // type of @, e.g. for <<@[1], 2>>
 
 			OpApplNode seq = (OpApplNode) pair.getArgs()[0]; // left side
 			LinkedList<ExprOrOpArgNode> list = new LinkedList<>(Arrays.asList(seq.getArgs()));
