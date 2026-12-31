@@ -36,6 +36,7 @@ import de.tla2b.types.SetType;
 import de.tla2b.types.StructType;
 import de.tla2b.types.TLAType;
 import de.tla2b.types.TupleType;
+import de.tla2b.util.TlaUtils;
 
 import tla2sany.semantic.*;
 
@@ -887,21 +888,9 @@ public class BAstCreator {
 				break;
 			}
 
-			case OPCODE_unchanged: {
-				OpApplNode node = (OpApplNode) n.getArgs()[0];
-				// System.out.println(" Translating UNCHANGED : " + node.toString());
-				// System.out.println(" Top-level unchanged for this operation: " + this.toplevelUnchangedVariableNames);
-				if (node.getOperator().getKind() == VariableDeclKind) {
-					return createUnchangedPrimeEquality(node);
-				} else if (node.getOperator().getKind() == UserDefinedOpKind) {
-					node = (OpApplNode) ((OpDefNode) node.getOperator()).getBody();
-				}
-
-				returnNode = createConjunction(Arrays.stream(node.getArgs())
-						.map(arg -> createUnchangedPrimeEquality((OpApplNode) arg))
-						.collect(Collectors.toList()));
+			case OPCODE_unchanged:
+				returnNode = createUnchangedPredicate(n.getArgs()[0]);
 				break;
-			}
 
 			case OPCODE_ite: // IF THEN ELSE
 				// AIfPredicatePredicate is rewritten by the parser => failing tests
@@ -1388,12 +1377,18 @@ public class BAstCreator {
 		);
 	}
 
+	private PPredicate createUnchangedPredicate(ExprOrOpArgNode arg) {
+		return createConjunction(TlaUtils.getUnchangedVariables(arg).stream()
+				.map(this::createUnchangedPrimeEquality)
+				.collect(Collectors.toList()));
+	}
+
 	// create an equality predicate var_n = var if required
-	private AEqualPredicate createUnchangedPrimeEquality(OpApplNode var) {
-		if (!this.toplevelUnchangedVariableNames.contains(getName(var.getOperator()))) {
+	private AEqualPredicate createUnchangedPrimeEquality(OpDeclNode var) {
+		if (!this.toplevelUnchangedVariableNames.contains(getName(var))) {
 			return new AEqualPredicate(
-					createIdentifier(getName(var.getOperator()) + "_n"),
-					createIdentifierFromNode(var.getOperator())
+					createIdentifier(getName(var) + "_n"),
+					createIdentifierFromNode(var)
 			);
 		}
 		// the variable is marked UNCHANGED in a top-level UNCHANGED predicate

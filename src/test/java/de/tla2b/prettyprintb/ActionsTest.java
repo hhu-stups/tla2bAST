@@ -551,4 +551,23 @@ public class ActionsTest {
 				+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testNestedTuplesInUnchangedOfDisjunction() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+				+ "EXTENDS Naturals \n"
+				+ "VARIABLES x, y, z \n"
+				+ "Init == x = 1 /\\ y = 1 /\\ z = 1 \n"
+				+ "Next == x' = 2 /\\ (UNCHANGED <<y, <<z>>>> \\/ (y' = 1 /\\ z' = 1)) \n"
+				+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+				+ "VARIABLES x, y, z \n"
+				+ "INVARIANT x : INTEGER & y : INTEGER & z : INTEGER \n"
+				+ "INITIALISATION x,y,z:(x = 1 & y = 1 & z = 1) \n"
+				+ "OPERATIONS \n"
+				+ " Next = ANY y_n, z_n WHERE y_n : INTEGER & z_n : INTEGER & ((y_n = y & z_n = z) or (y_n = 1 & z_n = 1)) THEN x,y,z := 2,y_n,z_n END \n"
+				+ "END";
+		compare(expected, module);
+	}
 }
