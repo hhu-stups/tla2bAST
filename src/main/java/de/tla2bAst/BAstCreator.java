@@ -21,7 +21,6 @@ import de.be4.classicalb.core.parser.node.*;
 import de.be4.classicalb.core.parser.util.ASTBuilder;
 import de.be4.classicalb.core.parser.util.PrettyPrinter;
 import de.hhu.stups.sablecc.patch.PositionedNode;
-import de.hhu.stups.sablecc.patch.SourcePosition;
 import de.tla2b.analysis.BOperation;
 import de.tla2b.analysis.PredicateVsExpression;
 import de.tla2b.analysis.RecursiveDefinition;
@@ -46,7 +45,6 @@ import de.tla2b.types.TupleType;
 import de.tla2b.util.DebugUtils;
 
 import tla2sany.semantic.*;
-import tla2sany.st.Location;
 
 import tlc2.tool.BuiltInOPs;
 import tlc2.value.ValueConstants;
@@ -81,9 +79,7 @@ public class BAstCreator {
 
 	private final Start start;
 	private final Map<Node, TLAType> types = new HashMap<>();
-	private final Set<PositionedNode> sourcePosition = new HashSet<>();
-	private final NodeFileNumbers nodeFileNumbers = new NodeFileNumbers();
-	private final List<String> filesOrderedById = new ArrayList<>();
+	private final SourcePositions positions = new SourcePositions();
 	private List<String> toplevelUnchangedVariableNames = new ArrayList<>();
 	// definitions of the module; used to decide if a definition call can be translated to a B definition call
 	private final Set<OpDefNode> moduleOpDefs;
@@ -1910,22 +1906,11 @@ public class BAstCreator {
 		return Collections.singletonList(createPositionedNode(new TIdentifierLiteral(name), node));
 	}
 
-	private <T extends PositionedNode> T createPositionedNode(T positionedNode, SemanticNode semanticNode) {
-		Location location = semanticNode.getTreeNode().getLocation();
-		positionedNode.setStartPos(new SourcePosition(location.beginLine(), location.beginColumn()));
-		positionedNode.setEndPos(new SourcePosition(location.endLine(), location.endColumn()));
-		sourcePosition.add(positionedNode);
-		String source = semanticNode.getLocation().source();
-		int id = filesOrderedById.indexOf(source);
-		if (id == -1) {
-			id = filesOrderedById.size();
-			filesOrderedById.add(source);
-		}
-		nodeFileNumbers.assignIdentifiers(id+1, (Node) positionedNode);
-		return positionedNode;
+	<T extends PositionedNode> T createPositionedNode(T positionedNode, SemanticNode semanticNode) {
+		return positions.setPosition(positionedNode, semanticNode);
 	}
 
-	// ASTBuilder clones the predicates, but the clones have no file number (see nodeFileNumbers)
+	// ASTBuilder clones the predicates, but the clones have no file number (see SourcePositions)
 	public static PPredicate createConjunction(List<PPredicate> predicates) {
 		return predicates.stream().reduce(AConjunctPredicate::new).get();
 	}
@@ -1960,15 +1945,15 @@ public class BAstCreator {
 	}
 
 	public Set<PositionedNode> getSourcePositions() {
-		return this.sourcePosition;
+		return positions.getNodes();
 	}
 
 	public NodeFileNumbers getNodeFileNumbers() {
-		return nodeFileNumbers;
+		return positions.getNodeFileNumbers();
 	}
 
 	public List<String> getFilesOrderedById() {
-		return filesOrderedById;
+		return positions.getFilesOrderedById();
 	}
 
 	public List<String> getUnchangedVariablesNames() {
