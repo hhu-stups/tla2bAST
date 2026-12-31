@@ -137,6 +137,20 @@ public class TupleTest {
 	}
 
 	@Test
+	public void testTupleElementAsPredicate() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "CONSTANTS k \n"
+			+ "ASSUME k = <<1, TRUE>> /\\ k[2] \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "CONSTANTS k \n"
+			+ "PROPERTIES k : INTEGER * BOOL & (k = (1,TRUE) & prj2(INTEGER,BOOL)(k) = TRUE) \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
 	public void testAtTuple() throws Exception {
 		final String module = "-------------- MODULE Testing ----------------\n"
 			+ "EXTENDS Naturals \n"

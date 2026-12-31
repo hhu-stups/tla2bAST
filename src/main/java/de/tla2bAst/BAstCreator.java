@@ -874,21 +874,9 @@ public class BAstCreator {
 				);
 				break;
 
-			case OPCODE_fa: { // f[1]
-				// TODO: difference predicate/expression?
-				List<PExpression> paramList = new ArrayList<>();
-				ExprOrOpArgNode dom = n.getArgs()[1];
-				if (dom instanceof OpApplNode && ((OpApplNode) dom).getOperator().getName().toString().equals("$Tuple")) {
-					paramList.addAll(visitArgs((OpApplNode) dom));
-				} else {
-					paramList.add(visitExprOrOpArgNodeExpression(dom));
-				}
-				returnNode = new AEqualPredicate(new AFunctionExpression(
-						visitExprOrOpArgNodeExpression(n.getArgs()[0]),
-						paramList
-				), new ABooleanTrueExpression());
+			case OPCODE_fa: // f[1]
+				returnNode = new AEqualPredicate(visitOpApplNodeExpression(n), new ABooleanTrueExpression());
 				break;
-			}
 
 			case OPCODE_rs: { // $RcdSelect r.c
 				// TODO: difference predicate/expression?
