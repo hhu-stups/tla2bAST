@@ -240,8 +240,7 @@ public class SpecAnalyser {
 	}
 
 	private void findRecursiveConstructs() throws NotImplementedException {
-		Set<OpDefNode> set = new HashSet<>(usedDefinitions);
-		for (OpDefNode def : set) {
+		for (OpDefNode def : usedDefinitions) {
 			if (def.getInRecursive()) {
 				// TODO: implement
 				throw new NotImplementedException("Recursive definitions are currently not supported: " + def.getName()

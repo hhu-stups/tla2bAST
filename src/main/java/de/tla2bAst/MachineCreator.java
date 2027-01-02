@@ -250,7 +250,7 @@ class MachineCreator {
 		}
 
 		for (OpDefNode recFunc : specAnalyser.getRecursiveFunctions()) {
-			AIdentifierExpression id = new AIdentifierExpression(BAstCreator.createTIdentifierLiteral(formulas.getName(recFunc)));
+			AIdentifierExpression id = formulas.createIdentifierFromNodeWithoutPos(recFunc);
 			constantsList.add(id);
 			types.put(id, formulas.getTypeTable().getType(recFunc));
 		}

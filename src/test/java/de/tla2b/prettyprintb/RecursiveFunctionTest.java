@@ -74,4 +74,23 @@ public class RecursiveFunctionTest {
 	}
 
 
+
+	@Test
+	public void testRecursiveFunctionsWithSameName() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "A(k) == LET f[n \\in 0..5] == IF n = 0 THEN k + k ELSE f[n-1] IN f[3] \n"
+			+ "B == LET f[n \\in 0..5] == IF n = 0 THEN 1 ELSE 2 + f[n-1] IN f[3] \n"
+			+ "ASSUME A(1) = 2 /\\ B = 7 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS A(k) == f(k)(3); B == f_1(3) \n"
+			+ "ABSTRACT_CONSTANTS f, f_1 \n"
+			+ "PROPERTIES f = %(k).(k : INTEGER | %(n).(n : 0..5 | IF n = 0 THEN k + k ELSE f(k)(n-1) END)) \n"
+			+ "& f_1 = %(n).(n : 0..5 | IF n = 0 THEN 1 ELSE 2 + f_1(n-1) END) \n"
+			+ "& (A(1) = 2 & B = 7) \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

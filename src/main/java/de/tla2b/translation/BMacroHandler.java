@@ -28,13 +28,22 @@ import static tlc2.tool.ToolGlobals.*;
  */
 public class BMacroHandler extends AbstractASTVisitor {
 
-	private final Map<FormalParamNode, String> renamingTable = new HashMap<>();
+	private final Map<SymbolNode, String> renamingTable = new HashMap<>();
 
 	public BMacroHandler(SpecAnalyser specAnalyser, ConfigfileEvaluator conEval) {
 		ModuleNode moduleNode = specAnalyser.getModuleNode();
 		Stream.of(moduleNode.getOpDefs(), moduleNode.getConstantDecls(), moduleNode.getVariableDecls())
 				.flatMap(Arrays::stream)
 				.forEach(symbol -> globalNames.add(symbol.getName().toString()));
+		for (OpDefNode function : specAnalyser.getRecursiveFunctions()) { // translated to constants, also those of a LET
+			String name = function.getName().toString();
+			if (!Arrays.asList(moduleNode.getOpDefs()).contains(function)) {
+				name = incName(name, Collections.emptySet());
+				globalNames.add(name);
+			}
+			renamingTable.put(function, name);
+			renamingTable.put(((OpApplNode) function.getBody()).getUnbdedQuantSymbols()[0], name); // used for the recursive call
+		}
 		List<OpDefNode> bDefs = Arrays.stream(moduleNode.getOpDefs())
 				.filter(def -> specAnalyser.getUsedDefinitions().contains(def))
 				.filter(def -> conEval == null || def.getArity() > 0 || !conEval.getConstantOverrides().containsValue(def))

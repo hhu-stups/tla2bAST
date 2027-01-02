@@ -54,13 +54,15 @@ public class RecursiveFunctionHandler extends AbstractASTVisitor {
 
 	public void visitFormalParamNode(OpApplNode n) {
 		FormalParamNode param = (FormalParamNode) n.getOperator();
-		if (!paramList.contains(param) && !ignoreParamList.contains(param)) {
+		if (!paramList.contains(param) && !ignoreParamList.contains(param) && !externParams.contains(param)) {
 			externParams.add(param);
 		}
 	}
 
 	public void visitVariableNode(OpApplNode n) {
-		externParams.add(n.getOperator());
+		if (!externParams.contains(n.getOperator())) {
+			externParams.add(n.getOperator());
+		}
 	}
 
 	public List<SymbolNode> getAdditionalParams(SemanticNode n) {

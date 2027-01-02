@@ -11,7 +11,7 @@ import tla2sany.semantic.OpApplNode;
 import tla2sany.semantic.OpDefNode;
 
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -20,7 +20,7 @@ import java.util.Set;
  */
 public class UsedDefinitionsFinder extends AbstractASTVisitor {
 
-	private final Set<OpDefNode> usedDefinitions = new HashSet<>();
+	private final Set<OpDefNode> usedDefinitions = new LinkedHashSet<>();
 
 	public UsedDefinitionsFinder(SpecAnalyser specAnalyser) {
 		DebugUtils.printMsg("Finding used definitions");
