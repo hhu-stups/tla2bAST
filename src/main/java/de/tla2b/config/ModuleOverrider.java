@@ -2,6 +2,8 @@ package de.tla2b.config;
 
 import java.util.Map;
 
+import de.tla2b.util.TlaUtils;
+
 import tla2sany.semantic.*;
 
 import static tla2sany.semantic.ASTConstants.*;
@@ -37,10 +39,7 @@ public class ModuleOverrider {
 		}
 
 		for (OpDefNode def : moduleNode.getOpDefs()) {
-			ExprNode res = visitExprNode(def.getBody());
-			if (res != null) {
-				def.setBody(res);
-			}
+			visitDefinition(def);
 		}
 
 		AssumeNode[] assumes = moduleNode.getAssumptions();
@@ -52,12 +51,23 @@ public class ModuleOverrider {
 		}
 	}
 
-	private ExprNode visitExprOrOpArgNode(ExprOrOpArgNode n) {
+	private void visitDefinition(OpDefNode def) {
+		ExprNode res = visitExprNode(def.getBody());
+		if (res != null) {
+			def.setBody(res);
+		}
+	}
+
+	private ExprOrOpArgNode visitExprOrOpArgNode(ExprOrOpArgNode n) {
 		if (n instanceof ExprNode) {
 			return visitExprNode((ExprNode) n);
-		} else {
-			throw new RuntimeException("OpArgNode not implemented yet");
 		}
+		SymbolNode operator = ((OpArgNode) n).getOp();
+		if (TlaUtils.isLambda(operator)) {
+			visitDefinition((OpDefNode) operator);
+		}
+		SymbolNode newOperator = getOverride(operator);
+		return newOperator == null ? null : TlaUtils.createOpArgNode(newOperator, n.getTreeNode());
 	}
 
 	/**
@@ -75,10 +85,7 @@ public class ModuleOverrider {
 			case LetInKind: {
 				LetInNode l = (LetInNode) n;
 				for (OpDefNode let : l.getLets()) {
-					ExprNode newBody = visitExprNode(let.getBody());
-					if (newBody != null) {
-						let.setBody(newBody);
-					}
+					visitDefinition(let);
 				}
 
 				ExprNode res = visitExprNode(l.getBody());
@@ -93,64 +100,38 @@ public class ModuleOverrider {
 
 	private OpApplNode visitOpApplNode(OpApplNode n) {
 		replaceArgs(n.getArgs()); // also if n itself is replaced, e.g. Foo(Foo(x))
-		SymbolNode s = n.getOperator();
-		switch (s.getKind()) {
-			case ConstantDeclKind: {
-				if (conEval.getConstantOverrides().containsKey((OpDeclNode) s) && s.getArity() > 0) {
-					SymbolNode newOperator = conEval.getConstantOverrides().get((OpDeclNode) s);
-					OpApplNode newNode;
-					try {
-						newNode = new OpApplNode(newOperator, n.getArgs(), n.getTreeNode(), null);
-					} catch (AbortException e) {
-						throw new RuntimeException(e);
-					}
-					// n.setOperator(constantOverrideTable.get(s));
-					return newNode;
-				}
-				break;
-			}
-			case FormalParamKind: // Params are not global in the module
-			case VariableDeclKind: // TODO try to override variable
-				break;
+		replaceArgs(n.getBdedQuantBounds());
+		SymbolNode newOperator = getOverride(n.getOperator());
+		return newOperator == null ? null : TlaUtils.createOpApplNode(newOperator, n.getArgs(), n.getTreeNode());
+	}
 
-			case BuiltInKind: // Buildin operator can not be overridden by in the configuration file
-				replaceArgs(n.getBdedQuantBounds()); // ins
-				break;
+	/**
+	 * @return the operator to use instead of the given operator, or null if it is not overridden
+	 */
+	private SymbolNode getOverride(SymbolNode operator) {
+		switch (operator.getKind()) {
+			case ConstantDeclKind:
+				return operator.getArity() > 0 ? conEval.getConstantOverrides().get(operator) : null;
 
 			case UserDefinedOpKind: {
-				Map<OpDefNode, OpDefNode> operatorOverrides = conEval.getOperatorOverrides();
-				OpDefNode operator = (OpDefNode) n.getOperator();
-				if (!operatorOverrides.containsKey(operator.getSource()) && !operatorOverrides.containsKey(operator))
-					break;
-
-				SymbolNode newOperator;
 				// IF there are two override statements in the configuration file
 				//(a: Add <- (Rule) Add2, b: R1!Add <- Add3)
 				// TLC uses variant a) overriding the source definition
-				if (operatorOverrides.containsKey(operator.getSource())) {
-					newOperator = operatorOverrides.get(operator.getSource());
-				} else {
-					newOperator = operatorOverrides.get(operator);
-				}
-				OpApplNode newNode;
-				try {
-					newNode = new OpApplNode(newOperator, n.getArgs(), n.getTreeNode(),
-							((OpDefNode) n.getOperator()).getOriginallyDefinedInModuleNode());
-				} catch (AbortException e) {
-					throw new RuntimeException(e);
-				}
-				// n.setOperator(constantOverrideTable.get(s));
-				return newNode;
+				Map<OpDefNode, OpDefNode> operatorOverrides = conEval.getOperatorOverrides();
+				OpDefNode def = (OpDefNode) operator;
+				return operatorOverrides.getOrDefault(def.getSource(), operatorOverrides.get(def));
 			}
+
+			default: // parameters are not global in the module, built-in operators can not be overridden
+				return null; // TODO try to override variable
 		}
-		return null;
 	}
 
 	private void replaceArgs(ExprOrOpArgNode[] args) {
 		if (args != null) {
 			for (int i = 0; i < args.length; i++) {
 				if (args[i] != null) {
-					ExprNode res = visitExprOrOpArgNode(args[i]);
+					ExprOrOpArgNode res = visitExprOrOpArgNode(args[i]);
 					if (res != null) {
 						args[i] = res;
 					}

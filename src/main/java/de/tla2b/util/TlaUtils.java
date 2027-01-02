@@ -3,11 +3,15 @@ package de.tla2b.util;
 import de.tla2b.global.BBuiltInOPs;
 
 import tla2sany.semantic.ASTConstants;
+import tla2sany.semantic.AbortException;
 import tla2sany.semantic.ExprOrOpArgNode;
 import tla2sany.semantic.LetInNode;
 import tla2sany.semantic.OpApplNode;
+import tla2sany.semantic.OpArgNode;
 import tla2sany.semantic.OpDeclNode;
 import tla2sany.semantic.OpDefNode;
+import tla2sany.semantic.SymbolNode;
+import tla2sany.st.TreeNode;
 
 import tlc2.tool.BuiltInOPs;
 import tlc2.tool.ToolGlobals;
@@ -101,6 +105,29 @@ public class TlaUtils {
 			default: // definitions like X == {}, but not Nat == {} in Naturals
 				return n.getOperator().getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.isBBuiltInOp((OpDefNode) n.getOperator())
 						&& isEmptySet(((OpDefNode) n.getOperator()).getBody());
+		}
+	}
+
+	/**
+	 * @return true for the operator of {@code LAMBDA x : e}, which is an anonymous definition
+	 */
+	public static boolean isLambda(SymbolNode operator) {
+		return operator instanceof OpDefNode && operator.getName().toString().equals("LAMBDA");
+	}
+
+	public static OpApplNode createOpApplNode(SymbolNode operator, ExprOrOpArgNode[] args, TreeNode treeNode) {
+		try {
+			return new OpApplNode(operator, args, treeNode, null);
+		} catch (AbortException e) {
+			throw new RuntimeException("Error while creating OpApplNode: " + e);
+		}
+	}
+
+	public static OpArgNode createOpArgNode(SymbolNode operator, TreeNode treeNode) {
+		try {
+			return new OpArgNode(operator, treeNode, null);
+		} catch (AbortException e) {
+			throw new RuntimeException("Error while creating OpArgNode: " + e);
 		}
 	}
 }
