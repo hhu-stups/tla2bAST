@@ -99,7 +99,7 @@ public class TlaUtils {
 			case ToolGlobals.OPCODE_cp: // CartesianProd: S1 \X ... \X Sn
 				return Arrays.stream(n.getArgs()).anyMatch(TlaUtils::isEmptySet);
 			default: // definitions like X == {}, but not Nat == {} in Naturals
-				return n.getOperator().getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.contains(n.getOperator().getName())
+				return n.getOperator().getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.isBBuiltInOp((OpDefNode) n.getOperator())
 						&& isEmptySet(((OpDefNode) n.getOperator()).getBody());
 		}
 	}

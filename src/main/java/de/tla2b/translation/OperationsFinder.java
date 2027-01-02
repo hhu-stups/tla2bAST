@@ -73,7 +73,7 @@ public class OperationsFinder extends AbstractASTVisitor {
 
 	public void visitUserDefinedNode(OpApplNode n) {
 		OpDefNode def = (OpDefNode) n.getOperator();
-		if (BBuiltInOPs.contains(def.getName())) {
+		if (BBuiltInOPs.isBBuiltInOp(def)) {
 			addOperation(def.getName().toString(), n, exists, specAnalyser);
 			return;
 		}

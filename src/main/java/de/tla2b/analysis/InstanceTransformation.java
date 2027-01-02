@@ -45,7 +45,7 @@ public class InstanceTransformation {
 	 */
 	private void start() {
 		for (OpDefNode def : defs.values()) {
-			if (def.getSource() != def && !BBuiltInOPs.contains(def.getSource().getName())
+			if (def.getSource() != def && !BBuiltInOPs.isBBuiltInOp(def.getSource())
 					&& def.getBody() instanceof SubstInNode) {
 				// name of the definition in the instance:
 				String defName = def.getName().toString();
@@ -161,7 +161,7 @@ public class InstanceTransformation {
 				}
 
 				// in case of a call of BBuiltInOp e.g. +, -
-				if (BBuiltInOPs.contains(n.getOperator().getName())) {
+				if (BBuiltInOPs.isBBuiltInOp((OpDefNode) n.getOperator())) {
 					return createOpApplNode(n.getOperator(), copyArgs(n.getArgs(), prefix), n.stn);
 				}
 

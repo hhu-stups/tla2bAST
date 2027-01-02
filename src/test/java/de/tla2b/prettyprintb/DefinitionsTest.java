@@ -118,4 +118,56 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testOwnDefinitionOfBuiltInOperator() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "a % b == {a, b} \n"
+			+ "Len(s) == s \n"
+			+ "ASSUME 1 % 2 = {1, 2} /\\ Len(TRUE) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS `%`(a,b) == {a, b}; Len(s) == s \n"
+			+ "PROPERTIES `%`(1,2) = {1, 2} & Len(TRUE) = TRUE \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testOwnDefinitionOfBuiltInOperatorAsAction() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "VARIABLES x \n"
+			+ "a % b == x = a /\\ x' = b \n"
+			+ "Init == x = 1 \n"
+			+ "Next == 1 % 2 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "VARIABLES x \n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x:(x = 1) \n"
+			+ "OPERATIONS `%`(a,b) = SELECT a = 1 & b = 2 & x = a THEN x := b END \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testOwnDefinitionOfBuiltInOperatorInInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "---- MODULE Inner ---- \n"
+			+ "CONSTANTS c \n"
+			+ "a % b == {a, b} \n"
+			+ "P == 1 % c = {1, 2} \n"
+			+ "==== \n"
+			+ "I == INSTANCE Inner WITH c <- 2 \n"
+			+ "ASSUME I!P \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS `I!%`(a,b) == {a, b}; `I!P` == `I!%`(1,2) = {1, 2} \n"
+			+ "PROPERTIES `I!P` \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

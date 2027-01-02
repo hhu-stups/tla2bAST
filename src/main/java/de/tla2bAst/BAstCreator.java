@@ -127,7 +127,7 @@ public class BAstCreator {
 			if (kind == BuiltInKind) {
 				int opcode = BuiltInOPs.getOpCode(opApplNode.getOperator().getName());
 				return OperatorTypes.tlaOperatorIsPredicate(opcode);
-			} else if (kind == UserDefinedOpKind && BBuiltInOPs.contains(opApplNode.getOperator().getName())) {
+			} else if (kind == UserDefinedOpKind && BBuiltInOPs.isBBuiltInOp((OpDefNode) opApplNode.getOperator())) {
 				int opcode = BBuiltInOPs.getOpcode(opApplNode.getOperator().getName());
 				return OperatorTypes.bbuiltInOperatorIsPredicate(opcode);
 			}

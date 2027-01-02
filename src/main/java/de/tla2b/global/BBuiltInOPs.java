@@ -67,12 +67,11 @@ public final class BBuiltInOPs {
 		throw new AssertionError("Utility class");
 	}
 
-	public static boolean contains(UniqueString s) {
-		return B_Opcodes.containsKey(s);
-	}
-
+	/**
+	 * @return false if the module itself defines an operator with the name of a built-in operator, e.g. {@code a % b == ...}
+	 */
 	public static boolean isBBuiltInOp(OpDefNode def) {
-		return contains(def.getName()) && TranslationGlobals.STANDARD_MODULES.contains(def.getSource().getOriginallyDefinedInModuleNode().getName().toString());
+		return B_Opcodes.containsKey(def.getName()) && TranslationGlobals.STANDARD_MODULES.contains(def.getSource().getOriginallyDefinedInModuleNode().getName().toString());
 	}
 
 	public static int getOpcode(UniqueString s) {

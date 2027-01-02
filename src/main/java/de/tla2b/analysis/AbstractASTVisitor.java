@@ -95,7 +95,7 @@ public class AbstractASTVisitor {
 			}
 
 			case UserDefinedOpKind: {
-				if (BBuiltInOPs.contains(node.getOperator().getName())) {
+				if (BBuiltInOPs.isBBuiltInOp((OpDefNode) node.getOperator())) {
 					visitBBuiltinsNode(node);
 				} else {
 					visitUserDefinedNode(node);

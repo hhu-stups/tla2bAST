@@ -222,7 +222,7 @@ public class BOperation {
 				continue;
 			}
 			if (e instanceof OpApplNode && ((OpApplNode) e).getOperator().getKind() == UserDefinedOpKind
-					&& !BBuiltInOPs.contains(((OpApplNode) e).getOperator().getName())) {
+					&& !BBuiltInOPs.isBBuiltInOp((OpDefNode) ((OpApplNode) e).getOperator())) {
 				// action definitions are inlined (they are no B definitions)
 				predicates.add(bAstCreator.visitInlinedDefinitionPredicate((OpApplNode) e));
 			} else {
@@ -307,7 +307,7 @@ public class BOperation {
 
 	private void findUnchangedVariablesInOpApplNode(OpApplNode n) {
 		int kind = n.getOperator().getKind();
-		if (kind == UserDefinedOpKind && !BBuiltInOPs.contains(n.getOperator().getName())) {
+		if (kind == UserDefinedOpKind && !BBuiltInOPs.isBBuiltInOp((OpDefNode) n.getOperator())) {
 			findUnchangedVariablesInSemanticNode(((OpDefNode) n.getOperator()).getBody());
 		} else if (kind == BuiltInKind) {
 			switch (BuiltInOPs.getOpCode(n.getOperator().getName())) {

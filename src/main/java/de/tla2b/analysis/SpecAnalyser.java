@@ -133,7 +133,7 @@ public class SpecAnalyser {
 				OpApplNode opApplNode = (OpApplNode) inv.getBody();
 				OpDefNode opDefNode = (OpDefNode) opApplNode.getOperator(); // nested definition
 
-				if (opDefNode.getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.contains(opDefNode.getName())) {
+				if (opDefNode.getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.isBBuiltInOp(opDefNode)) {
 					DebugUtils.printDebugMsg("replacing invariant definition " + inv.getName() + " by its inner definition " + opDefNode.getName());
 					return opDefNode;
 				}
