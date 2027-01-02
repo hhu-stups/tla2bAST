@@ -79,7 +79,8 @@ public class InstanceTransformation {
 			}
 
 			case StringKind: {
-				return new StringNode(n.getTreeNode(), false);
+				// field names of records have no quotes
+				return new StringNode(n.getTreeNode(), n.getTreeNode().getImage().startsWith("\""));
 			}
 
 			case SubstInKind: {

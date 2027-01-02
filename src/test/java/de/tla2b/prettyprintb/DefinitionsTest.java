@@ -201,4 +201,40 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module, config);
 	}
+
+	@Test
+	public void testStringInInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "---- MODULE Inner ---- \n"
+			+ "CONSTANTS c \n"
+			+ "A == \"a\" \n"
+			+ "==== \n"
+			+ "I == INSTANCE Inner WITH c <- 1 \n"
+			+ "ASSUME I!A = \"a\" \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS `I!A` == \"a\" \n"
+			+ "PROPERTIES `I!A` = \"a\" \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testRecordInInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "---- MODULE Inner ---- \n"
+			+ "CONSTANTS c \n"
+			+ "A(r) == [r EXCEPT !.foo = \"a\"].foo \n"
+			+ "==== \n"
+			+ "I == INSTANCE Inner WITH c <- 1 \n"
+			+ "ASSUME I!A([foo |-> \"b\"]) = \"a\" \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS `I!A`(r) == rec(foo : \"a\")'foo \n"
+			+ "PROPERTIES `I!A`(rec(foo : \"b\")) = \"a\" \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
