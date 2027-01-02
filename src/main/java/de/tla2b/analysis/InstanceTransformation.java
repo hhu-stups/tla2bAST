@@ -230,7 +230,10 @@ public class InstanceTransformation {
 						.map(b -> copyExprNode(b,prefix))
 						.toArray(ExprNode[]::new);
 
-				return new OpApplNode(n.getOperator().getName(), null, copyArgs(n.getArgs(), prefix),
+				// the name of a recursive function is a parameter of its definition
+				FormalParamNode[] functionName = n.getUnbdedQuantSymbols() == null ? null : copyParams(n.getUnbdedQuantSymbols());
+
+				return new OpApplNode(n.getOperator().getName(), functionName, copyArgs(n.getArgs(), prefix),
 						newParams, n.isBdedQuantATuple(), ranges, n.getTreeNode(), null);
 			}
 

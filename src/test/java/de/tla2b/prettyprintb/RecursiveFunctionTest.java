@@ -93,4 +93,24 @@ public class RecursiveFunctionTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRecursiveFunctionInInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "---- MODULE Inner ---- \n"
+			+ "CONSTANT c \n"
+			+ "f[s \\in SUBSET {1, 2}] == IF s = {} THEN c ELSE f[s \\ {CHOOSE x \\in s : TRUE}] \n"
+			+ "==== \n"
+			+ "I == INSTANCE Inner WITH c <- 3 \n"
+			+ "ASSUME I!f[{1}] = 3 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS CHOOSE(X) == \"a member of X\"; EXTERNAL_FUNCTION_CHOOSE(T) == POW(T) --> T; \n"
+			+ "ABSTRACT_CONSTANTS `I!f` \n"
+			+ "PROPERTIES `I!f` = %(s).(s : POW({1, 2}) | IF s = {} THEN 3 ELSE `I!f`(s - {CHOOSE({x | x : s & TRUE = TRUE})}) END) \n"
+			+ "& `I!f`({1}) = 3 \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
