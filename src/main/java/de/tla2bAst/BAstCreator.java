@@ -128,7 +128,7 @@ public class BAstCreator {
 				int opcode = BuiltInOPs.getOpCode(opApplNode.getOperator().getName());
 				return OperatorTypes.tlaOperatorIsPredicate(opcode);
 			} else if (kind == UserDefinedOpKind && BBuiltInOPs.isBBuiltInOp((OpDefNode) opApplNode.getOperator())) {
-				int opcode = BBuiltInOPs.getOpcode(opApplNode.getOperator().getName());
+				int opcode = BBuiltInOPs.getOpcode((OpDefNode) opApplNode.getOperator());
 				return OperatorTypes.bbuiltInOperatorIsPredicate(opcode);
 			}
 		} else if (expr.getKind() == LetInKind) {
@@ -501,7 +501,7 @@ public class BAstCreator {
 
 	private PPredicate visitBBuiltInsPredicate(OpApplNode opApplNode) {
 		PPredicate returnNode;
-		switch (BBuiltInOPs.getOpcode(opApplNode.getOperator().getName())) {
+		switch (BBuiltInOPs.getOpcode((OpDefNode) opApplNode.getOperator())) {
 			case B_OPCODE_lt: // <
 				returnNode = new ALessPredicate(visitExprOrOpArgNodeExpression(opApplNode.getArgs()[0]),
 					visitExprOrOpArgNodeExpression(opApplNode.getArgs()[1]));
@@ -559,7 +559,7 @@ public class BAstCreator {
 
 	private PExpression visitBBuiltInsExpression(OpApplNode opApplNode) {
 		PExpression returnNode;
-		switch (BBuiltInOPs.getOpcode(opApplNode.getOperator().getName())) {
+		switch (BBuiltInOPs.getOpcode((OpDefNode) opApplNode.getOperator())) {
 			// use visitBBuiltInsPredicate for inner part of AConvertBoolExpression where possible
 			case B_OPCODE_lt: // <
 			case B_OPCODE_gt: // >

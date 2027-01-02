@@ -95,7 +95,7 @@ public class PredicateVsExpression {
 	private DefinitionType visitUserdefinedOp(OpApplNode s) {
 		OpDefNode def = (OpDefNode) s.getOperator();
 		if (BBuiltInOPs.isBBuiltInOp(def)) {
-			switch (BBuiltInOPs.getOpcode(def.getName())) {
+			switch (BBuiltInOPs.getOpcode(def)) {
 				case B_OPCODE_lt: // <
 				case B_OPCODE_gt: // >
 				case B_OPCODE_leq: // <=

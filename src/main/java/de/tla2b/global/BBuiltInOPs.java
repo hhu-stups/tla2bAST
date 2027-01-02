@@ -71,10 +71,10 @@ public final class BBuiltInOPs {
 	 * @return false if the module itself defines an operator with the name of a built-in operator, e.g. {@code a % b == ...}
 	 */
 	public static boolean isBBuiltInOp(OpDefNode def) {
-		return B_Opcodes.containsKey(def.getName()) && TranslationGlobals.STANDARD_MODULES.contains(def.getSource().getOriginallyDefinedInModuleNode().getName().toString());
+		return B_Opcodes.containsKey(def.getSource().getName()) && TranslationGlobals.STANDARD_MODULES.contains(def.getSource().getOriginallyDefinedInModuleNode().getName().toString());
 	}
 
-	public static int getOpcode(UniqueString s) {
-		return B_Opcodes.get(s);
+	public static int getOpcode(OpDefNode def) {
+		return B_Opcodes.get(def.getSource().getName()); // the source of N!+ is + (N == INSTANCE Naturals)
 	}
 }

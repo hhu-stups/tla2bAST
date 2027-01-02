@@ -170,4 +170,18 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testBuiltInOperatorOfNamedInstance() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "N == INSTANCE Naturals \n"
+			+ "S == INSTANCE Sequences \n"
+			+ "ASSUME N!+(1, 2) \\in N!Nat /\\ N!>(S!Len(<<1>>), 0) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "PROPERTIES 1 + 2 : NATURAL & size([1]) > 0 \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

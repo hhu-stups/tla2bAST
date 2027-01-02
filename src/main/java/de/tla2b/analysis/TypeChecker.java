@@ -836,7 +836,7 @@ public class TypeChecker {
 	}
 
 	private TLAType evalBBuiltIns(OpApplNode n, TLAType expected) throws TLA2BException {
-		switch (BBuiltInOPs.getOpcode(n.getOperator().getName())) {
+		switch (BBuiltInOPs.getOpcode((OpDefNode) n.getOperator())) {
 			// B Builtins
 
 			/*

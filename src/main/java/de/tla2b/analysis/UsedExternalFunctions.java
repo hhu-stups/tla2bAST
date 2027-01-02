@@ -91,7 +91,7 @@ public class UsedExternalFunctions extends AbstractASTVisitor {
 
 	@Override
 	public void visitBBuiltinsNode(OpApplNode n) {
-		switch (BBuiltInOPs.getOpcode(n.getOperator().getName())) {
+		switch (BBuiltInOPs.getOpcode((OpDefNode) n.getOperator())) {
 			case BBuiltIns.B_OPCODE_assert:
 				usedExternalFunctions.add(ASTBuilder.ASSERT_TRUE);
 				break;
