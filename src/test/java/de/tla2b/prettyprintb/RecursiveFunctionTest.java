@@ -113,4 +113,43 @@ public class RecursiveFunctionTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testRecursiveFunctionUsingVariableInDefinition() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "VARIABLES x \n"
+			+ "D(n) == n + x \n"
+			+ "E(k) == LET f[n \\in 0..4] == IF n = 0 THEN D(k) ELSE f[n-1] IN f[2] \n"
+			+ "Init == x = 0 \n"
+			+ "Next == x' = E(1) \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS D(n) == n + x; E(k) == f(k,x)(2) \n"
+			+ "ABSTRACT_CONSTANTS f \n"
+			+ "PROPERTIES f = %(k,x).(k : INTEGER & x : INTEGER | %(n).(n : 0..4 | IF n = 0 THEN D(k) ELSE f(k,x)(n-1) END)) \n"
+			+ "VARIABLES x \n"
+			+ "INVARIANT x : INTEGER \n"
+			+ "INITIALISATION x:(x = 0) \n"
+			+ "OPERATIONS Next = BEGIN x := E(1) END \n"
+			+ "END";
+		compare(expected, module);
+	}
+
+	@Test
+	public void testRecursiveFunctionInNestedLet() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "A(k) == LET G(m) == LET f[n \\in 0..5] == IF n = 0 THEN m ELSE f[n-1] IN f[3] IN G(2 * k) \n"
+			+ "ASSUME A(1) = 2 \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS A(k) == f(2 * k)(3) \n"
+			+ "ABSTRACT_CONSTANTS f \n"
+			+ "PROPERTIES f = %(m).(m : INTEGER | %(n).(n : 0..5 | IF n = 0 THEN m ELSE f(m)(n-1) END)) & A(1) = 2 \n"
+			+ "END";
+		compare(expected, module);
+	}
 }

@@ -26,6 +26,7 @@ public class RecursiveFunctionHandler extends AbstractASTVisitor {
 	private List<FormalParamNode> paramList;
 	private List<FormalParamNode> ignoreParamList;
 	private List<SymbolNode> externParams;
+	private Set<OpDefNode> visitedDefinitions;
 
 	private final Set<OpApplNode> recursiveFunctions = new HashSet<>();
 	private final Map<SemanticNode, List<SymbolNode>> additionalParamsTable = new HashMap<>();
@@ -44,6 +45,7 @@ public class RecursiveFunctionHandler extends AbstractASTVisitor {
 			}
 			externParams = new ArrayList<>();
 			ignoreParamList = new ArrayList<>();
+			visitedDefinitions = new HashSet<>();
 			visitExprNode(recFunc.getBody());
 			paramList = null;
 			additionalParamsTable.put(body, externParams);
@@ -62,6 +64,17 @@ public class RecursiveFunctionHandler extends AbstractASTVisitor {
 	public void visitVariableNode(OpApplNode n) {
 		if (!externParams.contains(n.getOperator())) {
 			externParams.add(n.getOperator());
+		}
+	}
+
+	@Override
+	public void visitUserDefinedNode(OpApplNode n) {
+		super.visitUserDefinedNode(n);
+		// the called definition can also use variables or (if it is defined in a LET) outer parameters
+		OpDefNode def = (OpDefNode) n.getOperator();
+		if (visitedDefinitions.add(def)) {
+			Collections.addAll(ignoreParamList, def.getParams());
+			visitExprNode(def.getBody());
 		}
 	}
 

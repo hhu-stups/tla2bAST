@@ -466,7 +466,7 @@ public class BAstCreator {
 			} else {
 				return new AFunctionExpression(
 						createIdentifierFromNode(def),
-						params.stream().map(this::createIdentifierFromNode).collect(Collectors.toList())
+						params.stream().map(param -> visitOpApplNodeExpression(new OpApplNode(param))).collect(Collectors.toList())
 				);
 			}
 		}
