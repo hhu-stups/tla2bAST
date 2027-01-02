@@ -13,6 +13,7 @@ import tlc2.tool.BuiltInOPs;
 import tlc2.tool.ToolGlobals;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,5 +83,24 @@ public class TlaUtils {
 			}
 		}
 		throw new RuntimeException("Cannot convert to list of UNCHANGED variables: " + arg + " " + arg.getLocation());
+	}
+
+	/**
+	 * @return true for {@code {}}, definitions like {@code X == {}}, and products like {@code S \X {}}
+	 */
+	public static boolean isEmptySet(ExprOrOpArgNode expr) {
+		if (!(expr instanceof OpApplNode)) {
+			return false;
+		}
+		OpApplNode n = (OpApplNode) expr;
+		switch (BuiltInOPs.getOpCode(n.getOperator().getName())) {
+			case ToolGlobals.OPCODE_se: // SetEnumerate: {e1, ..., en}
+				return n.getArgs().length == 0;
+			case ToolGlobals.OPCODE_cp: // CartesianProd: S1 \X ... \X Sn
+				return Arrays.stream(n.getArgs()).anyMatch(TlaUtils::isEmptySet);
+			default: // definitions like X == {}, but not Nat == {} in Naturals
+				return n.getOperator().getKind() == ASTConstants.UserDefinedOpKind && !BBuiltInOPs.contains(n.getOperator().getName())
+						&& isEmptySet(((OpDefNode) n.getOperator()).getBody());
+		}
 	}
 }

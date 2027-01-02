@@ -813,6 +813,10 @@ public class BAstCreator {
 				break;
 
 			case OPCODE_be: { // \E x \in S : P
+				if (hasEmptyBound(n)) {
+					returnNode = new AEqualPredicate(new ABooleanFalseExpression(), new ABooleanTrueExpression());
+					break;
+				}
 				returnNode = new AExistsPredicate(createListOfParameters(n.getBdedQuantSymbolLists()),
 						new AConjunctPredicate(
 								visitBoundsOfLocalVariables(n),
@@ -822,6 +826,10 @@ public class BAstCreator {
 			}
 
 			case OPCODE_bf: { // \A x \in S : P
+				if (hasEmptyBound(n)) {
+					returnNode = new AEqualPredicate(new ABooleanTrueExpression(), new ABooleanTrueExpression());
+					break;
+				}
 				returnNode = new AForallPredicate(createListOfParameters(n.getBdedQuantSymbolLists()),
 						new AImplicationPredicate(
 								visitBoundsOfLocalVariables(n),
@@ -979,6 +987,9 @@ public class BAstCreator {
 				return new AGeneralUnionExpression(visitExprOrOpArgNodeExpression(n.getArgs()[0]));
 
 			case OPCODE_sso: // $SubsetOf Represents {x \in S : P}
+				if (hasEmptyBound(n)) {
+					return new AEmptySetExpression();
+				}
 				return new AComprehensionSetExpression(
 						createListOfParameters(n.getBdedQuantSymbolLists()), // params
 						new AConjunctPredicate(
@@ -988,6 +999,9 @@ public class BAstCreator {
 				);
 
 			case OPCODE_soa: { // $SetOfAll Represents {e : p1 \in S, p2,p3 \in S2}
+				if (hasEmptyBound(n)) {
+					return new AEmptySetExpression();
+				}
 				// UNION(p1,p2,p3).(P | {e})
 				return new AQuantifiedUnionExpression(
 						createListOfParameters(n.getBdedQuantSymbolLists()),
@@ -1019,6 +1033,9 @@ public class BAstCreator {
 			case OPCODE_fc: // Represents [x \in S |-> e].
 			case OPCODE_rfs: {
 				// TODO: review
+				if (hasEmptyBound(n) && !recursiveFunctionHandler.isRecursiveFunction(n)) {
+					return new AEmptySetExpression();
+				}
 				FormalParamNode[][] params = n.getBdedQuantSymbolLists();
 				List<PExpression> idList = createListOfParameters(params);
 				boolean[] isTuple = n.isBdedQuantATuple();
@@ -1403,6 +1420,13 @@ public class BAstCreator {
 		// the variable is marked UNCHANGED in a top-level UNCHANGED predicate
 		// Hence it will not be added to the ANY variables and we do not need it
 		return new AEqualPredicate(new ABooleanTrueExpression(), new ABooleanTrueExpression());
+	}
+
+	/**
+	 * ProB can not infer the type of x in {@code #(x).(x : {} & P)}. But the value is known without looking at P.
+	 */
+	private static boolean hasEmptyBound(OpApplNode n) {
+		return Arrays.stream(n.getBdedQuantBounds()).anyMatch(TlaUtils::isEmptySet);
 	}
 
 	public PPredicate visitBoundsOfLocalVariables(OpApplNode n) {

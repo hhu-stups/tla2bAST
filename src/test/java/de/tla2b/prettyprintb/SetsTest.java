@@ -214,4 +214,25 @@ public class SetsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testQuantificationOverEmptySet() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "X == {} \n"
+			+ "ASSUME ~(\\E x \\in X : TRUE) \n"
+			+ "ASSUME \\A x \\in {}, y \\in {1} : FALSE \n"
+			+ "ASSUME {x \\in {} : TRUE} = {} \n"
+			+ "ASSUME {1 : x \\in X} = {} \n"
+			+ "ASSUME {<<x,y>> \\in {1} \\X X : TRUE} = {} \n"
+			+ "ASSUME \\A x \\in Nat : x = x \n"
+			+ "ASSUME [x \\in {} |-> 1] = [x \\in X |-> 2] \n"
+			+ "=================================";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS X == {} \n"
+			+ "PROPERTIES not(FALSE = TRUE) & TRUE = TRUE & {} = {} & {} = {} & {} = {} & !(x).(x : NATURAL => x = x) & {} = {} \n"
+			+ "END";
+		compare(expected, module);
+	}
 }
