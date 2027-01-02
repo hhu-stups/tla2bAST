@@ -184,4 +184,21 @@ public class DefinitionsTest {
 			+ "END";
 		compare(expected, module);
 	}
+
+	@Test
+	public void testOverriddenDefinitionInNestedCallAndLet() throws Exception {
+		final String module = "-------------- MODULE Testing ----------------\n"
+			+ "EXTENDS Naturals \n"
+			+ "Foo(a) == a + 1 \n"
+			+ "Bar(a) == a + 2 \n"
+			+ "ASSUME Foo(Foo(1)) = 5 /\\ (LET y == Foo(1) IN Foo(y)) = 5 \n"
+			+ "=================================";
+		final String config = "CONSTANTS Foo <- Bar";
+
+		final String expected = "MACHINE Testing\n"
+			+ "DEFINITIONS Bar(a) == a + 2; \n"
+			+ "PROPERTIES Bar(Bar(1)) = 5 & Bar(Bar(1)) = 5 \n"
+			+ "END";
+		compare(expected, module, config);
+	}
 }

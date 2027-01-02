@@ -37,7 +37,7 @@ public class ModuleOverrider {
 		}
 
 		for (OpDefNode def : moduleNode.getOpDefs()) {
-			OpApplNode res = visitExprNode(def.getBody());
+			ExprNode res = visitExprNode(def.getBody());
 			if (res != null) {
 				def.setBody(res);
 			}
@@ -45,14 +45,14 @@ public class ModuleOverrider {
 
 		AssumeNode[] assumes = moduleNode.getAssumptions();
 		for (int i = 0; i < assumes.length; i++) {
-			OpApplNode res = visitExprNode(assumes[i].getAssume());
+			ExprNode res = visitExprNode(assumes[i].getAssume());
 			if (res != null) {
 				assumes[i] = new AssumeNode(assumes[i].stn, res, null, null);
 			}
 		}
 	}
 
-	private OpApplNode visitExprOrOpArgNode(ExprOrOpArgNode n) {
+	private ExprNode visitExprOrOpArgNode(ExprOrOpArgNode n) {
 		if (n instanceof ExprNode) {
 			return visitExprNode((ExprNode) n);
 		} else {
@@ -60,7 +60,10 @@ public class ModuleOverrider {
 		}
 	}
 
-	private OpApplNode visitExprNode(ExprNode n) {
+	/**
+	 * @return the node replacing the given node, or null if the node itself is not replaced
+	 */
+	private ExprNode visitExprNode(ExprNode n) {
 		switch (n.getKind()) {
 			case OpApplKind:
 				return visitOpApplNode((OpApplNode) n);
@@ -72,12 +75,15 @@ public class ModuleOverrider {
 			case LetInKind: {
 				LetInNode l = (LetInNode) n;
 				for (OpDefNode let : l.getLets()) {
-					visitExprNode(let.getBody());
+					ExprNode newBody = visitExprNode(let.getBody());
+					if (newBody != null) {
+						let.setBody(newBody);
+					}
 				}
 
-				OpApplNode res = visitExprNode(l.getBody());
+				ExprNode res = visitExprNode(l.getBody());
 				if (res != null) {
-					throw new RuntimeException();
+					return new LetInNode(l.getTreeNode(), l.getLets(), new InstanceNode[0], res, l.context);
 				}
 				return null;
 			}
@@ -86,6 +92,7 @@ public class ModuleOverrider {
 	}
 
 	private OpApplNode visitOpApplNode(OpApplNode n) {
+		replaceArgs(n.getArgs()); // also if n itself is replaced, e.g. Foo(Foo(x))
 		SymbolNode s = n.getOperator();
 		switch (s.getKind()) {
 			case ConstantDeclKind: {
@@ -136,7 +143,6 @@ public class ModuleOverrider {
 				return newNode;
 			}
 		}
-		replaceArgs(n.getArgs());
 		return null;
 	}
 
@@ -144,7 +150,7 @@ public class ModuleOverrider {
 		if (args != null) {
 			for (int i = 0; i < args.length; i++) {
 				if (args[i] != null) {
-					OpApplNode res = visitExprOrOpArgNode(args[i]);
+					ExprNode res = visitExprOrOpArgNode(args[i]);
 					if (res != null) {
 						args[i] = res;
 					}
