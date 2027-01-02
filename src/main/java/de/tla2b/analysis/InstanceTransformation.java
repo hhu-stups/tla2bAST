@@ -130,10 +130,7 @@ public class InstanceTransformation {
 						// TODO newprefix, witout last prefix
 						return copyExprNode((ExprNode) e, "");
 					} else {
-						OpArgNode opArg = (OpArgNode) e;
-						while (opArg.getOp().getToolObject(substitutionId) != null) {
-							opArg = (OpArgNode) opArg.getOp().getToolObject(substitutionId);
-						}
+						OpArgNode opArg = (OpArgNode) copyExprOrOpArgNode(e, "");
 						return createOpApplNode(opArg.getOp(), copyArgs(n.getArgs(), prefix), n.getTreeNode());
 					}
 				} else {
@@ -158,6 +155,14 @@ public class InstanceTransformation {
 				OpDefNode letOp = (OpDefNode) n.getOperator().getToolObject(substitutionId);
 				if (letOp != null) {
 					return createOpApplNode(letOp, copyArgs(n.getArgs(), prefix), n.getTreeNode());
+				}
+
+				if (TlaUtils.isLambda(n.getOperator())) {
+					OpDefNode lambda = (OpDefNode) n.getOperator();
+					OpDefNode newLambda = new OpDefNode(lambda.getName(), lambda.getKind(), copyParams(lambda.getParams()),
+							lambda.isLocal(), copyExprNode(lambda.getBody(), prefix), lambda.getOriginallyDefinedInModuleNode(),
+							null, lambda.getTreeNode(), true, null);
+					return createOpApplNode(newLambda, copyArgs(n.getArgs(), prefix), n.getTreeNode());
 				}
 
 				// in case of a call of BBuiltInOp e.g. +, -
@@ -238,7 +243,9 @@ public class InstanceTransformation {
 		if (n instanceof ExprNode) {
 			return copyExprNode((ExprNode) n, prefix);
 		} else {
-			throw new RuntimeException("OpArgNode not implemented yet");
+			// an operator is copied like a call without arguments
+			OpApplNode call = createOpApplNode(((OpArgNode) n).getOp(), new ExprOrOpArgNode[0], n.getTreeNode());
+			return TlaUtils.createOpArgNode(((OpApplNode) copyOpApplNode(call, prefix)).getOperator(), n.getTreeNode());
 		}
 	}
 
